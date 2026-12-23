@@ -1,4 +1,4 @@
-# TESTING — MY FPS ARCADE v3.0
+# TESTING — MY FPS ARCADE v3.1
 
 ## 1. Build & Pemeriksaan Statis
 
@@ -7,9 +7,9 @@ node --check src/main.js   # dan file JS lain di src/
 npm run build
 ```
 
-Build sukses: JS ±674 KB (≈178 KB gzip), CSS ±48 KB (≈18 KB gzip), font, `models/robot.glb` (436 KB), `favicon.svg`.
+Build sukses: JS ±679 KB (≈180 KB gzip), CSS ±49 KB (≈18 KB gzip), font, `models/robot.glb` (436 KB), `favicon.svg`.
 
-## 2. Smoke Test Headless Chrome (CDP) — v3.0
+## 2. Smoke Test Headless Chrome (CDP) — v3.1
 
 Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412 DPR 2 (Android UA + touch emulation)** dan **1280×720 desktop**.
 
@@ -29,8 +29,8 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - Editor juga berfungsi di desktop (mouse drag, kontrol tetap muncul).
 
 ### C. Mulai Match & HUD
-- Klik `MAIN` → `countdown` → `playing`; 6 entity (`ffaId` 0..5), 5 bot, 8 pickup (`medkit:4, overdrive:2, shield:2`).
-- Pemain spawn `(0,0,20)` menghadap tengah; timer 01:30; HUD skor/combo/killfeed/minimap tampil; panel ammo/reload tidak ada lagi.
+- Klik `MAIN` → `countdown` → `playing`; 6 entity, 5 bot, 12 pickup (`medkit:4, overdrive:4, shield:4`). Mode default FFA (`ffaId` 0..5), arena 88×64.
+- Pemain spawn `(0,0,24)` menghadap tengah; timer 01:30; HUD skor/combo/killfeed/minimap tampil; panel ammo/reload tidak ada lagi.
 - Ukuran & posisi default (viewport 915×412): FIRE 112 px @ (841,340), DASH 78 px @ (734,357), LOMPAT 62 px @ (734,277), joystick 112 px @ (72,340) — tidak bertumpuk.
 - Render: draw call ±84 saat awal bermain, ±10,4 rb segitiga, pixel ratio Auto mulai 0,92 lalu turun otomatis mengikuti FPS (headless SwiftShader: 58 FPS pada 0,64×).
 
@@ -54,9 +54,16 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - **Kematian & respawn**: damage 500 → `alive=false`, overlay TEWAS, combo reset, hitungan respawn; setelah 1,7 dtk hidup lagi HP 100 dengan spawn protection.
 - **Hasil**: skor 1.500 → rank **C**, `NEW BEST!` tampil, statistik `KILL 4 / MATI 1 / COMBO TERBAIK ×4 / AKURASI`, tersimpan di `myfps:stats:v3` (`bestScore 1500, bestRank C, bestCombo 4`). `MAIN LAGI` → countdown dengan skor/kill/combo kembali 0; `MENU UTAMA` menampilkan rekor di menu.
 
-### F. AI FFA (observasi 10–12 dtk)
-- Bot bergerak 20–32 unit per 10 dtk (tidak stuck); total kill bot (termasuk bot vs bot) mencapai 9 dalam 10 dtk; state PATROL/COMBAT/dead-respawn berjalan; pemain yang diam bisa terkena damage/mati.
+### F. AI & Map (observasi 10–12 dtk)
+- FFA pada map 88×64: bot bergerak 16–62 unit per 12 dtk (tidak stuck); state PATROL/COMBAT/HEAL/dead-respawn berjalan; kill bot (termasuk bot vs bot) tetap terjadi; pemain yang diam bisa terkena damage/mati.
+- NavGrid otomatis 44×32 sel untuk arena 88×64; sekitar 32% titik acak di dalam batas tertutup tembok (ruang tetap terbuka dan bernavigasi).
 - Tidak ada error konsol di seluruh skenario mobile maupun desktop.
+
+### F2. Mode TIM (3v3)
+- Menu: memilih TIM mengubah hint menjadi `TIM: kamu + 2 sekutu vs 3 bot · 2 menit` dan tag-mode HUD `TIM 3v3`.
+- Saat mulai: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk, pemain spawn di zona biru `(0, 28)`, HUD skor tim tampil `BIRU 0 vs 0 MERAH`.
+- Kill tim menambah skor tim (mis. `0:1`); hasil menampilkan `SKOR ATTACK · TIM`, eyebrow pemenang (`TIM BIRU MENANG` / `TIM MERAH MENANG` / `SERI`), rank margin, dan statistik `TIM BIRU n / TIM MERAH m`.
+- `MAIN LAGI` mengulang mode TIM.
 
 ### G. Portrait / Orientasi
 - Saat playing lalu viewport diubah ke portrait: `body.is-portrait` aktif, overlay "PUTAR HP KE LANDSCAPE" tampil, game otomatis `paused` dan modal jeda muncul; kembali ke landscape overlay hilang dan `LANJUT` melanjutkan permainan.
@@ -73,11 +80,12 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 
 1. Refresh `my-fpsgame.vercel.app` di HP landscape → menu arcade neon tampil, rekor terlihat.
 2. **Pengaturan → Atur Layout Tombol**: geser FIRE/DASH/LOMPAT, ubah ukuran, **UNDUH TEMPLATE**, lalu **UPLOAD** file yang sama → posisi kembali sesuai.
-3. `MAIN` → fullscreen otomatis, countdown 3-2-1.
+3. Pilih **FFA** atau **TIM** di menu, lalu `MAIN` → fullscreen otomatis, countdown 3-2-1.
 4. Joystick + FIRE (geser di FIRE untuk bidik) + DASH + LOMPAT terasa responsif; tombol DASH menampilkan cooldown.
 5. Tembak bot → health bar pink muncul; headshot → `HEADSHOT` + `+150`; kill cepat beruntun → `DOUBLE KILL` / `RAMPAGE!` + combo pill ×2..×8.
 6. Ambil medkit, overdrive (tembak jadi cepat, aksen senjata emas), shield (chip SHIELD, damage pertama memakan shield).
 7. Mati → overlay TEWAS, respawn ±2 dtk, combo reset, HP penuh.
-8. Biarkan 90 dtk → layar hasil: rank besar, skor, NEW BEST (jika rekor), statistik; coba `MAIN LAGI` dan `MENU UTAMA`.
+8. Biarkan waktu habis → layar hasil: rank besar, skor, NEW BEST (jika rekor), statistik (TIM juga menampilkan skor tim); coba `MAIN LAGI` dan `MENU UTAMA`.
 9. Putar HP ke portrait saat main → overlay rotate + auto-pause; balik ke landscape → `LANJUT`.
 10. Nyalakan **Tampilkan FPS** di Pengaturan untuk memantau performa.
+11. Cek keterlihatan: bot magenta/teal harus jelas menonjol di lantai & tembok gelap; map tidak menyilaukan.

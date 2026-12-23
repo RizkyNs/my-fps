@@ -33,6 +33,7 @@ export class Combatant {
     this.spawnProtectUntil = 0;
     this.respawnAt = 0;
     this.lastDamageAt = -99;
+    this.team = null;       // 'blue' | 'red' saat mode TIM, null di FFA
 
     // power-up (pemain)
     this.shield = 0;
@@ -60,8 +61,9 @@ export class Combatant {
     this.ai = null;
   }
 
-  attachRobot(asset, scene) {
-    this.robot = createRobotInstance(asset, 'red');
+  attachRobot(asset, scene, team = 'red') {
+    this.team = team;
+    this.robot = createRobotInstance(asset, team);
     scene.add(this.robot.root);
     this._createHealthBar();
   }

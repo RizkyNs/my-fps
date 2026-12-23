@@ -107,6 +107,17 @@ body.fs-active .ico-fs-off { display: block; }
   text-shadow: 0 0 14px rgba(253, 224, 71, 0.55); min-width: 70px; text-align: center;
 }
 .timer-wrap { display: flex; flex-direction: column; align-items: center; line-height: 1; gap: 4px; padding-left: 16px; border-left: 1px solid rgba(139, 92, 246, 0.35); }
+.mode-wrap { display: flex; flex-direction: column; align-items: center; line-height: 1; gap: 4px; padding-left: 16px; border-left: 1px solid rgba(139, 92, 246, 0.35); }
+#mode-tag { font-family: var(--font-pixel); font-size: 10px; color: #ff8ad8; letter-spacing: 0; }
+#team-score {
+  display: flex; align-items: center; gap: 10px; padding: 3px 12px; border-radius: 99px;
+  background: rgba(12, 7, 32, 0.86); border: 1px solid rgba(139, 92, 246, 0.4);
+  font-family: var(--font-pixel); font-size: 10px; letter-spacing: 0;
+}
+#team-score i { font-style: normal; color: var(--muted); font-family: var(--font); font-size: 10px; }
+#team-score .ts-blue { color: #5eead4; }
+#team-score .ts-red { color: #ff8ad8; }
+#team-score b { font-size: 12px; }
 #match-timer { font-family: var(--font-pixel); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--cyan); text-shadow: 0 0 12px rgba(34, 211, 238, 0.5); }
 #match-timer.low-time { color: var(--pink); text-shadow: 0 0 12px rgba(255, 79, 163, 0.6); }
 
@@ -448,6 +459,7 @@ body.is-touch #app[data-state="playing"] #touch-controls { display: block; }
 .results-best { font-family: var(--font-pixel); font-size: 9.5px; color: #ff8ad8; letter-spacing: 0.5px; animation: bestBlink 0.75s infinite alternate; }
 @keyframes bestBlink { from { opacity: 1; } to { opacity: 0.45; } }
 .results-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 5px; }
+.results-stats.wide { grid-template-columns: repeat(3, 1fr); }
 .stat-box { background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 8px; padding: 5px 4px 6px; }
 .stat-box span { display: block; font-size: 8px; letter-spacing: 1.1px; color: var(--muted); font-weight: 700; }
 .stat-box b { font-size: 16px; color: #fdf4ff; line-height: 1.25; }

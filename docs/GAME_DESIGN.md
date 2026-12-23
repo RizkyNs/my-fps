@@ -1,4 +1,4 @@
-# GAME DESIGN — MY FPS ARCADE v3.0
+# GAME DESIGN — MY FPS ARCADE v3.1
 
 Dokumen ini menjelaskan arah desain, alur, aturan, kontrol, AI, map, dan keputusan performa.
 
@@ -7,22 +7,22 @@ Dokumen ini menjelaskan arah desain, alur, aturan, kontrol, AI, map, dan keputus
 Bukan CS mini. Fokus pada **satu loop sederhana yang nagih**:
 
 - **Cepat & responsif** — gerak 11 unit/dtk dengan akselerasi hampir instan, tanpa reload/ammo, TTK cepat (3 tembakan badan / 2 headshot), respawn 1,6 detik.
-- **Kejar skor** — satu sesi 90 detik, combo multiplier hingga ×8, rank S/A/B/C/D, rekor tersimpan.
-- **Retro arcade** — arena neon kecil, robot GLB magenta, font pixel, HUD skor/combo, popup `DOUBLE KILL` / `RAMPAGE!`.
-- **Satu tombol untuk mulai** — `MAIN` langsung fullscreen + countdown; `MAIN LAGI` instan di layar hasil.
+- **Kejar skor** — sesi 90 detik (FFA) atau 120 detik (TIM), combo multiplier hingga ×8, rank S/A/B/C/D, rekor tersimpan.
+- **Retro arcade** — arena gelap beraksen tipis, robot GLB (sekutu teal / musuh magenta), font pixel, HUD skor/combo, popup `DOUBLE KILL` / `RAMPAGE!`.
+- **Pilih mode lalu satu tombol untuk mulai** — FFA atau TIM dipilih di menu, `MAIN` langsung fullscreen + countdown; `MAIN LAGI` mengulang mode yang sama.
 
 ## 2. Flow Permainan
 
 ```
 Loading (muat model GLB)
    ↓
-Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
+Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
    │
    └─► [MAIN] ──► enterFullscreen() + orientation lock
                      ↓
                  Countdown 3 · 2 · 1 · MULAI!
                      ↓
-                 PLAYING (90 detik, FFA vs 5 bot) ◄──┐
+                 PLAYING (FFA 90 dtk / TIM 120 dtk) ◄──┐
                   │  ├─► Paused (Esc / tab / portrait / tombol jeda)
                   │  ├─► Player mati → respawn 1,6 dtk (match jalan terus)
                   │  └─► Waktu habis
@@ -36,8 +36,8 @@ Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
 
 | Aturan | Nilai | Sumber |
 | --- | --- | --- |
-| Lawan | 5 bot FFA (semua saling serang, termasuk bot vs bot) | `CONFIG.botCount`, `BOT_NAMES` |
-| Durasi | 90 detik | `CONFIG.matchDuration` |
+| Lawan | FFA: 5 bot semua saling serang · TIM: 2 sekutu + 3 musuh | `CONFIG.botCount`, `teamAllies`, `BOT_NAMES` |
+| Durasi | 90 detik (FFA) · 120 detik (TIM) | `CONFIG.matchDuration`, `teamMatchDuration` |
 | HP | 100, regen 16/dtk setelah 3,5 dtk tanpa damage | `CONFIG.maxHealth`, `regenDelay`, `regenRate` |
 | Damage | 34 badan · headshot ×2 (68) | `CONFIG.weapon` |
 | Fire rate | 150 ms (Overdrive ÷1,75) | `CONFIG.weapon.fireRate` |
@@ -50,6 +50,12 @@ Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
 | Rank | S ≥ 6.500 · A ≥ 4.200 · B ≥ 2.500 · C ≥ 1.200 · D | `CONFIG.score.ranks` |
 | Akurasi | `hit / shotsFired` (maks 100%) | `Game.shotsFired/shotsHit` |
 
+### Mode TIM (3v3)
+- Pemain berbagi `ffaId 0` dengan 2 sekutu bot (warna teal); 3 bot musuh memakai `ffaId 1` (magenta).
+- Skor tim = jumlah kill tim: `teamKills.blue` vs `teamKills.red`, ditampilkan di HUD (`BIRU n vs m MERAH`).
+- Rank TIM dari **margin** (kill biru − kill merah): S ≥ 12 · A ≥ 7 · B ≥ 3 · C ≥ −2 · D; menang memberi bonus **+500** skor.
+- Sekutu dan musuh memakai zona spawn tim masing-masing, sehingga pertanyaan selalu arah depan-belakang arena.
+
 ## 4. Power-up
 
 | Jenis | Efek | Respawn | Visual |
@@ -60,7 +66,7 @@ Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
 
 - Pemain bisa mengambil ketiganya; bot hanya mengambil **Medkit** saat HP ≤ 70.
 - HUD menampilkan chip `OVERDRIVE 7.7s` dan `SHIELD 50`.
-- 8 titik pickup di arena: 4 medkit, 2 overdrive, 2 shield (simetris).
+- 12 titik pickup di arena: 4 medkit, 4 overdrive, 4 shield (simetris kiri-kanan & atas-bawah).
 
 ## 5. Kontrol
 
@@ -97,18 +103,20 @@ Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
 - **UPLOAD** → file dibaca, divalidasi & di-clamp (`parseLayoutJSON`), lalu diterapkan & disimpan. File tidak valid menampilkan toast error tanpa mengubah layout.
 - **RESET** → kembali ke layout default.
 
-## 7. Map: Retro Neon Arena (68 × 48)
+## 7. Map: Arena Arcade (88 × 64)
 
-- Batas `x ∈ [-34, 34]`, `z ∈ [-24, 24]`; 10 titik spawn FFA di pinggir, pemain mulai di `(0, 20)` menghadap tengah.
-- 15 objek interior: pilar tengah 4×4, 4 kubus diagonal, 4 cover horizontal, 2 dinding lane samping, 4 cover depan-belakang — semuanya simetris dan mudah dihafal.
-- Tema: lantai grid neon ungu/biru + cincin magenta di tengah, tembok biru-ungu dengan strip cyan, kubus magenta dengan strip pink, pilar ungu dengan strip kuning.
+- Batas `x ∈ [-44, 44]`, `z ∈ [-32, 32]`; 16 titik spawn FFA tersebar, pemain mulai di `(0, 24)` menghadap tengah.
+- Mode TIM memakai `teamSpawns`: **biru** di sisi `+z`, **merah** di sisi `−z`; respawn memilih titik tim sendiri yang terjauh dari musuh.
+- Layout berlapis: plaza tengah (menara 5×5 + 4 gerbang), lane tengah horizontal, dinding vertikal samping, 4 ruang pojok berbentuk L, cover dekat zona tim, dan kubus diagonal.
+- Tema redup: lantai gelap beraksen grid tipis, tembok desaturasi (body gelap + cap aksen), sehingga bot magenta/teal tetap menonjol. Tidak ada lampu yang memutihkan warna.
 - Tembok di-merge per jenis (4 body + 4 cap = 8 draw call untuk seluruh arena).
-- Minimap: tembok berwarna neon, pickup berwarna sesuai jenis (hijau/emas/cyan), bot magenta, pemain panah cyan.
+- Minimap: tembok berwarna lembut, pickup sesuai jenis (hijau/emas/cyan), bot magenta (musuh) / teal (sekutu), pemain panah cyan.
 
 ## 8. Model 3D
 
 - Bot: `robot.glb` (RobotExpressive, CC0) yang sudah dipruning (satu skin, 59 node, 14 animasi).
 - Pewarnaan bot musuh: material `Main` → magenta `#ff4fa3` (+ emissive ungu), `Grey` → violet `#8b7bd8`, `Black` tetap gelap.
+- Pewarnaan tim: mode TIM memakai material per tim yang di-cache (`blue`: main teal `#5eead4`, `red`: magenta), diganti saat match mulai tanpa membuat ulang model.
 - Animasi: Idle, Running, Jump, Death (clamp di akhir); frustum culling aktif dengan bounding sphere diperbesar 1,6×.
 - Viewmodel senjata prosedural dengan aksen cyan yang berubah emas saat Overdrive; muzzle flash, recoil, sway, bob.
 - **Catatan performa**: model asli memiliki 14 node / 19 primitif per bot; karena bagian-bagiannya rigged ke bone berbeda, draw call tidak bisa digabung tanpa merusak animasi. Penghematan utama berasal dari 5 bot (bukan 7), frustum culling, penghapusan blur, tanpa MSAA, DPR adaptif, dan merger tembok. Lihat `docs/TESTING.md` untuk hasil ukur.
@@ -132,7 +140,7 @@ Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
 
 Perubahan kunci dibanding v2:
 - Semua `backdrop-filter: blur()` dihapus (penyebab utama frame drop di Android).
-- 5 bot (bukan 7) & arena lebih kecil → draw call turun (≈ 84–130 DC vs 200+).
+- 5 bot (bukan 7) dan tembok ter-merge → draw call turun (≈ 84–130 DC vs 200+).
 - Input: posisi joystick diukur sekali saat sentuhan mulai; kecepatan gerak memakai damping 22 (hampir instan); look langsung diterapkan.
 - FPS meter opsional: `Pengaturan → Tampilkan FPS` atau tambahkan `?debug=1` di URL untuk melihat `FPS · pixelRatio · draw call`.
 

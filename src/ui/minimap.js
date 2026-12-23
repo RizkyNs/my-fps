@@ -35,13 +35,13 @@ export class Minimap {
       ctx.strokeRect(pt.x - 3, pt.y - 3, 6, 6);
     }
 
-    // bot (semua musuh — magenta)
+    // bot (warna sesuai tim: sekutu teal, musuh magenta)
     for (const e of entities) {
       if (e.isPlayer || !e.alive) continue;
       const pt = this.world.minimapPoint(e.pos.x, e.pos.z);
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff4fa3';
+      ctx.fillStyle = e.team === 'blue' ? '#5eead4' : '#ff4fa3';
       ctx.fill();
       ctx.lineWidth = 1.2;
       ctx.strokeStyle = 'rgba(8, 4, 22, 0.9)';

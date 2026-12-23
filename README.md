@@ -1,6 +1,6 @@
 # MY FPS ARCADE — Skor Attack
 
-Arena shooter **retro arcade** di browser: 90 detik, FFA melawan 5 bot, sambung combo untuk menggandakan skor, rebut power-up, dash ke sana-kemari, dan pecahkan rekor skormu. Dibuat terutama untuk **HP Android landscape** (Samsung Galaxy A14) dan juga PC.
+Arena shooter **retro arcade** di browser: pilih **FFA** atau **TIM**, sambung combo untuk menggandakan skor, rebut power-up, dash ke sana-kemari, dan pecahkan rekor skormu. Dibuat terutama untuk **HP Android landscape** (Samsung Galaxy A14) dan juga PC.
 
 Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC0), dan seluruh suara prosedural via Web Audio.
 
@@ -8,14 +8,15 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 
 ## Fitur Utama
 
-- **Skor Attack 90 detik (FFA)** — kamu vs **5 bot** yang juga saling serang. Kill **+100**, headshot **+50**, dan **combo** (kill berikutnya dalam 4 detik) mengali skor hingga **×8**. Ada popup `DOUBLE KILL` / `RAMPAGE!`.
+- **Dua mode, pilih sebelum MAIN** — **FFA** (kamu vs 5 bot, 90 detik, semua saling serang) atau **TIM** (kamu + 2 sekutu vs 3 bot, 120 detik, menang dari jumlah kill tim). Sekutu berwarna teal, musuh magenta.
+- **Skor Attack dengan combo** — kill **+100**, headshot **+50**, dan **combo** (kill berikutnya dalam 4 detik) mengali skor hingga **×8**. Ada popup `DOUBLE KILL` / `RAMPAGE!`.
 - **Rank & rekor** — rank **S / A / B / C / D** dari total skor; rekor skor, rank, combo terbaik, dan statistik match terakhir tersimpan di `localStorage`; badge `NEW BEST!`.
 - **Power-up** — **Medkit** (+40 HP), **Overdrive** (fire rate ×1,75 selama 8 detik), **Shield** (+50 perisai selama 12 detik / sampai habis). HP juga regen otomatis setelah 3,5 detik tanpa kena damage.
 - **Dash** — burst cepat ke arah gerak/gerak maju dengan cooldown 1,7 detik, lengkap dengan FOV kick dan indikator cooldown di tombol.
 - **Kontrol HP nyaman** — joystick kiri, tombol **FIRE** besar (tahan + **geser untuk membidik sambil menembak**), **DASH**, **LOMPAT**; area bidik layar terpisah. Tanpa reload/ammo, tanpa tombol berlebih.
 - **Layout tombol bisa diedit & dibagikan** — di **Pengaturan → Atur Layout Tombol**: geser posisi FIRE/DASH/LOMPAT/joystick, atur ukuran, **RESET**, **UNDUH TEMPLATE** (`myfps-layout-YYYYMMDD.json`), dan **UPLOAD** template layout dari orang lain. Tersimpan otomatis di perangkat.
 - **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung fullscreen + orientasi landscape (Android Chrome); tombol fullscreen manual selalu ada di sudut kanan atas. Di portrait muncul overlay "Putar HP ke Landscape" dan pertandingan auto-pause.
-- **Retro neon arcade** — arena kecil 68×48 dengan lantai grid neon, tembok ungu/biru/pink berstrip neon, robot GLB berwarna magenta, font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
+- **Retro arcade, arena luas** — arena 88×64 dengan lane jelas, plaza tengah, ruang pojok, dan lantai gelap beraksen tipis supaya musuh menonjol, robot GLB (sekutu teal / musuh magenta), font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
 - **Flow tanpa reload** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik tersimpan.
 - **Performa untuk HP** — tanpa `backdrop-filter`, Auto tanpa MSAA + pixel ratio adaptif (mulai 0,92×, turun cepat bila FPS < 46), model GLB dipruning, tembok di-merge, pickup 1 draw call per item, tracer/impact pooling, minimap 10 Hz, FPS meter opsional (`Pengaturan → Tampilkan FPS` atau `?debug=1`).
 
@@ -23,8 +24,8 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 
 | Item | Nilai |
 | --- | --- |
-| Mode | Skor Attack FFA: pemain vs 5 bot (semua saling serang) |
-| Durasi | 90 detik |
+| Mode | Pilih di menu: **FFA** (pemain vs 5 bot) atau **TIM** (pemain + 2 sekutu vs 3 bot) |
+| Durasi | 90 detik (FFA) · 120 detik (TIM) |
 | HP | 100 · regen +16/detik setelah 3,5 detik tanpa damage |
 | Damage | 34 (3 tembakan badan) · headshot ×2 = 68 (2 tembakan) |
 | Fire rate | 150 ms · tanpa ammo/reload |
@@ -33,7 +34,7 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 | Respawn | pemain 1,6 detik · bot 2 detik · spawn protection 1,5 detik |
 | Power-up | Medkit +40 HP (respawn 12 dtk) · Overdrive 8 dtk / ×1,75 fire rate (respawn 16 dtk) · Shield 50 HP / 12 dtk (respawn 16 dtk) |
 | Dash | kecepatan 27 selama 0,16 dtk · cooldown 1,7 dtk |
-| Rank | S ≥ 6.500 · A ≥ 4.200 · B ≥ 2.500 · C ≥ 1.200 · D < 1.200 |
+| Rank | FFA (skor): S ≥ 6.500 · A ≥ 4.200 · B ≥ 2.500 · C ≥ 1.200 · D < 1.200. TIM (margin kill tim): S ≥ 12 · A ≥ 7 · B ≥ 3 · C ≥ −2 · D lebih rendah |
 
 ## Kontrol
 
@@ -90,10 +91,10 @@ my-fps/
 │   │   └── fullscreen.js         # requestFullscreen + orientation lock
 │   ├── game/
 │   │   ├── Game.js               # state machine, Skor Attack, combo, power-up, dash
-│   │   ├── combatant.js          # data petarung FFA + health bar sprite
-│   │   ├── models.js             # load & clone GLB, warna magenta, animasi
-│   │   ├── mapData.js            # arena retro 68×48, spawn, titik power-up
-│   │   ├── world.js              # arena neon, collision, raycast, minimap base
+│   │   ├── combatant.js          # data petarung (ffaId/team) + health bar sprite
+│   │   ├── models.js             # load & clone GLB, material per tim, animasi
+│   │   ├── mapData.js            # arena 88×64, spawn FFA & tim, titik power-up
+│   │   ├── world.js              # arena, collision, raycast, minimap base
 │   │   ├── effects.js            # pool tracer & impact
 │   │   └── viewmodel.js          # senjata first-person + recoil/muzzle flash/overdrive
 │   ├── ai/

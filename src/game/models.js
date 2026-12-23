@@ -10,8 +10,9 @@ import { CONFIG } from '../core/config.js';
 export const ROBO_MODEL_URL = '/models/robot.glb';
 
 const PALETTE = {
-  blue: { main: 0x38bdf8, armor: 0x8aa6cc, glow: 0x0284c7 },
-  // Bot musuh: magenta/violet neon untuk arena retro.
+  // Tim pemain / sekutu (TIM): teal-biru tenang.
+  blue: { main: 0x5eead4, armor: 0x64748b, glow: 0x0e7490 },
+  // Bot musuh: magenta/violet, tetap menonjol di arena yang lebih gelap.
   red: { main: 0xff4fa3, armor: 0x8b7bd8, glow: 0xd946ef },
 };
 
@@ -44,9 +45,47 @@ export async function loadRobotAsset(onProgress) {
 
 const _matsByTeam = { blue: new WeakMap(), red: new WeakMap() };
 
+/** Material per tim di-cache: satu material dipakai bersama semua bot tim yang sama. */
+function teamMaterial(origin, team) {
+  const palette = PALETTE[team] || PALETTE.blue;
+  const cache = _matsByTeam[team] || _matsByTeam.blue;
+  let mat = cache.get(origin);
+  if (mat) return mat;
+
+  mat = origin.clone();
+  mat.metalness = 0.05;
+  mat.roughness = 0.82;
+  const lower = (mat.name || '').toLowerCase();
+  if (lower.includes('main')) {
+    mat.color.setHex(palette.main);
+    if (mat.emissive) {
+      mat.emissive.setHex(palette.glow);
+      mat.emissiveIntensity = 0.22;
+    }
+  } else if (lower.includes('grey') || lower.includes('gray')) {
+    mat.color.setHex(palette.armor);
+  } else {
+    mat.color.setHex(0x1e293b);
+  }
+  cache.set(origin, mat);
+  return mat;
+}
+
+/** Ganti warna bot sesuai tim tanpa membuat ulang model. */
+export function setRobotTeam(robot, team) {
+  if (!robot || robot.team === team) return;
+  robot.team = team;
+  let i = 0;
+  robot.root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const origin = robot.originMaterials[i++];
+    if (origin) obj.material = teamMaterial(origin, team);
+  });
+}
+
 /**
- * Buat instance bot dari asset GLB (skeleton & material di-clone per bot).
- * @returns {{root: THREE.Group, mixer: THREE.AnimationMixer, actions: Object, play: Function, materials: Array}}
+ * Buat instance bot dari asset GLB (skeleton di-clone per bot, material dibagi per tim).
+ * @returns {{root: THREE.Group, mixer: THREE.AnimationMixer, actions: Object, play: Function}}
  */
 export function createRobotInstance(asset, team) {
   const root = new THREE.Group();
@@ -54,37 +93,15 @@ export function createRobotInstance(asset, team) {
   model.scale.setScalar(asset.scale);
   model.position.y = -asset.minY * asset.scale;
 
-  const palette = PALETTE[team] || PALETTE.blue;
-  const matCache = _matsByTeam[team] || _matsByTeam.blue;
-  const materials = [];
-
+  // Urutan traverse konsisten antara asset asli & hasil clone → simpan material asli.
+  const originMaterials = [];
   model.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.frustumCulled = true;
-    // castShadow tidak diaktifkan di renderer (hemat performa HP)
     const origin = obj.material;
     if (!origin) return;
-    let mat = matCache.get(origin);
-    if (!mat) {
-      mat = origin.clone();
-      mat.metalness = 0.05;
-      mat.roughness = 0.82;
-      const lower = (mat.name || '').toLowerCase();
-      if (lower.includes('main')) {
-        mat.color.setHex(palette.main);
-        if (mat.emissive) {
-          mat.emissive.setHex(palette.glow);
-          mat.emissiveIntensity = 0.28;
-        }
-      } else if (lower.includes('grey') || lower.includes('gray')) {
-        mat.color.setHex(palette.armor);
-      } else {
-        mat.color.setHex(0x1e293b);
-      }
-      matCache.set(origin, mat);
-    }
-    obj.material = mat;
-    if (!materials.includes(mat)) materials.push(mat);
+    originMaterials.push(origin);
+    obj.material = teamMaterial(origin, team);
   });
 
   root.add(model);
@@ -115,5 +132,5 @@ export function createRobotInstance(asset, team) {
     current = null;
   }
 
-  return { root, model, mixer, actions, play, stopAll, materials };
+  return { root, model, mixer, actions, play, stopAll, team, originMaterials };
 }

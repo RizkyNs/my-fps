@@ -27,6 +27,15 @@
             <span id="match-timer">01:30</span>
             <small>WAKTU</small>
           </div>
+          <div class="mode-wrap">
+            <span id="mode-tag">FFA</span>
+            <small>MODE</small>
+          </div>
+        </div>
+        <div id="team-score" class="hidden">
+          <span class="ts-blue">BIRU <b id="team-blue">0</b></span>
+          <i>vs</i>
+          <span class="ts-red"><b id="team-red">0</b> MERAH</span>
         </div>
         <div id="combo-pill" class="hidden">
           <span id="combo-text">COMBO ×2</span>
@@ -111,9 +120,17 @@
 
     <section class="screen menu-screen" id="screen-menu">
       <div class="menu-panel">
-        <div class="eyebrow">ARCADE · SKOR ATTACK · 90 DETIK</div>
+        <div class="eyebrow">ARCADE · SKOR ATTACK · FFA / TIM</div>
         <h1 class="brand">MY<span>FPS</span></h1>
         <p class="tagline">Arena retro cepat: lari, dash, tembak bot, sambung combo, dan pecahkan rekor skormu.</p>
+
+        <div class="menu-difficulty">
+          <span class="mini-label">MODE MAIN</span>
+          <div class="segmented" id="mode-seg">
+            <button data-mode="ffa" class="active">FFA</button>
+            <button data-mode="team">TIM</button>
+          </div>
+        </div>
 
         <div class="menu-difficulty">
           <span class="mini-label">KESULITAN BOT</span>
@@ -128,7 +145,7 @@
           <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></svg>
           <span>MAIN</span>
         </button>
-        <div class="play-hint">Layar penuh otomatis saat mulai · Nyaman di HP landscape</div>
+        <div class="play-hint" id="play-hint">FFA: kamu vs 5 bot · 90 detik</div>
 
         <div class="menu-secondary">
           <button class="btn btn-ghost" id="btn-howto">CARA BERMAIN</button>
@@ -141,7 +158,7 @@
           <div class="best-item"><span class="mini-label">COMBO</span><b id="best-combo">×0</b></div>
         </div>
       </div>
-      <div class="menu-footer">MY FPS v3.0 ARCADE · dibuat oleh <a href="https://instagram.com/rnscuy" target="_blank" rel="noopener">@rnscuy</a></div>
+      <div class="menu-footer">MY FPS v3.1 ARCADE · dibuat oleh <a href="https://instagram.com/rnscuy" target="_blank" rel="noopener">@rnscuy</a></div>
     </section>
 
     <section class="screen modal-screen" id="screen-howto">
@@ -174,13 +191,20 @@
             </ul>
           </div>
           <div class="howto-card">
+            <h3>MODE</h3>
+            <ul>
+              <li><b>FFA</b> — kamu vs 5 bot, semua saling serang (90 dtk)</li>
+              <li><b>TIM</b> — kamu + 2 sekutu vs 3 bot, skor kill tim (2 mnt)</li>
+              <li>Pilih FFA/TIM di menu sebelum menekan MAIN</li>
+            </ul>
+          </div>
+          <div class="howto-card">
             <h3>SKOR & POWER-UP</h3>
             <ul>
-              <li><b>90 detik</b> FFA vs 5 bot — semua saling serang</li>
               <li>Kill <b>+100</b>, headshot <b>+50</b>; combo dalam 4 dtk mengali skor (maks ×8)</li>
               <li>HP regen otomatis setelah 3,5 dtk tanpa kena damage</li>
               <li><b>Medkit</b> +40 HP · <b>Overdrive</b> tembak ×1,75 (8 dtk) · <b>Shield</b> +50 perisai (12 dtk)</li>
-              <li>Rank <b>S / A / B / C / D</b> dari total skor · rekor tersimpan otomatis</li>
+              <li>Rank <b>S / A / B / C / D</b> · rekor tersimpan otomatis</li>
             </ul>
           </div>
         </div>

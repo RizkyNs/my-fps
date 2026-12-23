@@ -6,13 +6,15 @@ export const TEAM_BLUE = 'blue';
 export const TEAM_RED = 'red';
 
 export const CONFIG = {
-  // ---- mode: SKOR ATTACK (FFA vs bot, 90 detik) ----
+  // ---- mode: SKOR ATTACK (FFA atau TIM vs bot) ----
   mode: 'score-attack',
-  matchDuration: 90,        // detik
+  matchDuration: 90,       // detik (FFA)
+  teamMatchDuration: 120,  // detik (TIM)
   respawnTime: 1.6,         // detik (pemain)
   botRespawnTime: 2.0,      // detik (bot)
   spawnProtection: 1.5,     // detik kebal setelah respawn
-  botCount: 5,              // 5 bot FFA (semua saling serang)
+  botCount: 5,             // total bot (FFA: 5 musuh · TIM: 2 sekutu + 3 musuh)
+  teamAllies: 2,           // bot di tim pemain saat mode TIM (3v3 total)
   maxHealth: 100,
   regenDelay: 3.5,          // detik tanpa damage sebelum HP regen
   regenRate: 16,            // HP per detik
@@ -74,6 +76,15 @@ export const CONFIG = {
       { rank: 'C', min: 1200 },
       { rank: 'D', min: 0 },
     ],
+    // Rank TIM dihitung dari margin (kill tim pemain − kill tim musuh).
+    teamRanks: [
+      { rank: 'S', min: 12 },
+      { rank: 'A', min: 7 },
+      { rank: 'B', min: 3 },
+      { rank: 'C', min: -2 },
+      { rank: 'D', min: -999 },
+    ],
+    teamWinBonus: 500,
   },
 
   // ---- power-up ----

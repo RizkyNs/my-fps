@@ -1,4 +1,4 @@
-# ARCHITECTURE — MY FPS ARCADE v3.0
+# ARCHITECTURE — MY FPS ARCADE v3.1
 
 ## 1. Gambaran Besar
 
@@ -17,7 +17,8 @@ src/main.js  ── bootstrap ────────────────�
    │  - new Game(...) → start() → toMenu()
    ▼
 src/game/Game.js ── state machine + loop + simulasi ────────────────────
-   ├─ Combatant[] (player ffaId 0 + 5 bot ffaId 1..5)
+   ├─ Combatant[] (FFA: player ffaId 0 + 5 bot ffaId 1..5)
+   │                 (TIM: player+2 sekutu ffaId 0, 3 musuh ffaId 1)
    ├─ pickups[] (medkit / overdrive / shield)
    ├─ _updatePlayer()  → look, dash, gerak, lompat, regen, shield, tembak
    ├─ _updateBotAI()   → src/ai/ai.js → NavGrid A*, World LOS
@@ -46,15 +47,15 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 | `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer 90 dtk, Skor Attack (score, combo, multi-kill, rank, akurasi), power-up, dash/FOV kick, regen, shield, FFA respawn, hitscan terpadu, hasil, kualitas adaptif, FPS meter. |
 | `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, model GLB + health bar sprite (tampil saat terluka). |
 | `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, material clone per tim, mixer + `play()`), palet bot magenta/violet. |
-| `mapData.js` | Data murni `MAP`: bounds 68×48, 19 tembok, 8 pickup bertipe, 10 spawn FFA; `WALL_STYLE` neon. |
-| `world.js` | Lampu, lantai tekstur canvas neon grid, tembok ter-merge per jenis (body Lambert + cap basic neon), collider AABB, `isBlocked`, `raycastWalls` (slab math), `buildMinimapBase`, `minimapPoint`. |
+| `mapData.js` | Data murni `MAP`: bounds 88×64, tembok per jenis, 12 pickup bertipe, 16 spawn FFA, `teamSpawns` biru/merah; `WALL_STYLE` palet redup. |
+| `world.js` | Lampu netral, lantai tekstur canvas gelap beraksen tipis + hamparan luar, tembok ter-merge per jenis (body Lambert + cap basic), collider AABB, `isBlocked`, `raycastWalls` (slab math), `buildMinimapBase`, `minimapPoint`. |
 | `effects.js` | Pool 24 tracer (`Line`) & 22 impact (`Mesh`), tanpa alokasi per tembakan. |
 | `viewmodel.js` | Senjata prosedural di kamera: `fire()`, `setOverdrive()`, `update(dt, {lookDX,lookDY,moving,grounded})` untuk recoil/flash/sway/bob. |
 
 ### `src/ai/`
 | File | Isi |
 | --- | --- |
-| `navigation.js` | `NavGrid` sel 2 unit (34×24), bitmap blocked, A* 8 arah + MinHeap + buffer reuse + path smoothing. |
+| `navigation.js` | `NavGrid` sel 2 unit (44×32 pada arena 88×64), bitmap blocked, A* 8 arah + MinHeap + buffer reuse + path smoothing. |
 | `ai.js` | `updateBotAI`: persepsi FOV+LOS (abaikan target kebal), state PATROL/SEARCH/COMBAT/HEAL, strafe & spacing, dodge jump, menembak dengan spread/damage kesulitan, cari **medkit** saja, deteksi stuck. Faksi memakai `ffaId`. |
 
 ### `src/ui/`

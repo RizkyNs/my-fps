@@ -1,6 +1,6 @@
 {
   "name": "my-fps",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "MY FPS ARCADE — arena shooter retro Skor Attack 90 detik vs 5 bot, dengan combo, power-up, dash, dan layout tombol yang bisa diedit.",
   "type": "module",

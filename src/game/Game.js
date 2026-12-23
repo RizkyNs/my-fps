@@ -3,6 +3,7 @@ import { CONFIG, BOT_NAMES } from '../core/config.js';
 import { storage } from '../core/storage.js';
 import { MAP } from './mapData.js';
 import { Combatant } from './combatant.js';
+import { setRobotTeam } from './models.js';
 import { updateBotAI, resetBotState, alertBot } from '../ai/ai.js';
 
 // ============================================================================
@@ -61,6 +62,9 @@ export class Game {
     this.elapsed = 0;
 
     // match state
+    this.matchMode = 'ffa';   // 'ffa' | 'team'
+    this.matchDuration = CONFIG.matchDuration;
+    this.teamKills = { blue: 0, red: 0 };
     this.matchTimer = CONFIG.matchDuration;
     this.lastTimerSec = -1;
     this.countdownEnd = 0;
@@ -111,14 +115,42 @@ export class Game {
     this.player.pitchView = 0;
     this.entities.push(this.player);
 
+    // Bot dibuat sekali; peran (sekutu/musuh) diatur saat match dimulai.
     for (let i = 0; i < CONFIG.botCount; i++) {
       const bot = new Combatant({ name: BOT_NAMES[i] || `BOT-${i + 1}`, isPlayer: false, ffaId: i + 1 });
-      bot.attachRobot(this.asset, this.scene);
+      bot.attachRobot(this.asset, this.scene, 'red');
       this.entities.push(bot);
       this.bots.push(bot);
       bot._prevX = 0;
       bot._prevZ = 0;
     }
+  }
+
+  /**
+   * Atur faksi sesuai mode.
+   * FFA: semua orang ffaId berbeda → semua musuh.
+   * TIM: pemain + teamAllies bot pertama satu ffaId (sekutu), sisanya satu ffaId lain (musuh).
+   */
+  _assignTeams(mode) {
+    this.matchMode = mode;
+    const isTeam = mode === 'team';
+    this.player.team = isTeam ? 'blue' : null;
+    this.bots.forEach((bot, i) => {
+      if (!isTeam) {
+        bot.ffaId = i + 1;
+        bot.team = null;
+        setRobotTeam(bot.robot, 'red');
+      } else if (i < CONFIG.teamAllies) {
+        bot.ffaId = 0;
+        bot.team = 'blue';
+        setRobotTeam(bot.robot, 'blue');
+      } else {
+        bot.ffaId = 1;
+        bot.team = 'red';
+        setRobotTeam(bot.robot, 'red');
+      }
+    });
+    this.matchDuration = isTeam ? CONFIG.teamMatchDuration : CONFIG.matchDuration;
   }
 
   _pickupTexture(type) {
@@ -217,12 +249,14 @@ export class Game {
 
   _initShowcase() {
     const spots = [
-      [-9, 6.5], [9, 7.5], [-13, -3], [12, -6], [0, -11.5],
+      [-14, 10], [14, 12], [-20, -5], [19, -9], [0, -17],
     ];
     this.bots.forEach((bot, i) => {
       const s = spots[i % spots.length];
       bot.alive = true;
       bot.hp = CONFIG.maxHealth;
+      bot.team = null;
+      setRobotTeam(bot.robot, 'red');
       bot.pos.set(s[0], 0, s[1]);
       bot.yaw = Math.atan2(-s[0], -s[1]);
       bot.grounded = true;
@@ -244,14 +278,15 @@ export class Game {
 
   _updateMenuCamera() {
     const ang = this.elapsed * 0.12;
-    this.camera.position.set(Math.sin(ang) * 22, 7.4 + Math.sin(this.elapsed * 0.25) * 1.1, Math.cos(ang) * 22);
+    this.camera.position.set(Math.sin(ang) * 30, 9.4 + Math.sin(this.elapsed * 0.25) * 1.2, Math.cos(ang) * 30);
     this.camera.lookAt(0, 1.3, 0);
   }
 
-  startMatch() {
+  startMatch(mode = 'ffa') {
     this.audio.unlock();
     const now = nowSec();
     this.now = now;
+    this._assignTeams(mode === 'team' ? 'team' : 'ffa');
     this.score = 0;
     this.combo = 0;
     this.comboUntil = 0;
@@ -259,7 +294,9 @@ export class Game {
     this.lastKillAt = -99;
     this.shotsFired = 0;
     this.shotsHit = 0;
-    this.matchTimer = CONFIG.matchDuration;
+    this.matchTimer = this.matchDuration;
+    this.teamKills.blue = 0;
+    this.teamKills.red = 0;
     this.lastTimerSec = -1;
     this.lastRespawnShown = -1;
     this.countdownHideAt = 0;
@@ -269,8 +306,10 @@ export class Game {
 
     this.ui.resetHud();
     this.ui.setScore(0);
-    this.ui.setTimer(CONFIG.matchDuration);
+    this.ui.setTimer(this.matchDuration);
     this.ui.setKDA(0, 0);
+    this.ui.setModeTag(this.matchMode === 'team' ? 'TIM 3v3' : 'FFA');
+    if (this.matchMode === 'team') this.ui.setTeamScore(0, 0);
     this.viewmodel.setVisible(true);
     this.viewmodel.setOverdrive(false);
     this.effects.clear();
@@ -310,7 +349,7 @@ export class Game {
   beginPlaying() {
     const now = nowSec();
     this.state = 'playing';
-    this.matchTimer = CONFIG.matchDuration;
+    this.matchTimer = this.matchDuration;
     this.lastTimerSec = -1;
     this.countdownHideAt = now + 0.75;
     for (const e of this.entities) {
@@ -359,6 +398,10 @@ export class Game {
   // Spawn & respawn
   // -------------------------------------------------------------------------
   _spawnEntity(entity, now, protect = true, preferredFirst = false) {
+    if (this.matchMode === 'team') {
+      this._spawnEntityTeam(entity, now, protect);
+      return;
+    }
     const candidates = MAP.spawns;
     let best = candidates[0];
 
@@ -381,6 +424,28 @@ export class Game {
       }
     }
 
+    this._placeEntity(entity, best, now, protect);
+  }
+
+  /** Respawn TIM: pakai zona tim sendiri, pilih titik terjauh dari musuh. */
+  _spawnEntityTeam(entity, now, protect = true) {
+    const own = (entity.team === 'blue' ? MAP.teamSpawns.blue : MAP.teamSpawns.red) || MAP.spawns;
+    const enemies = this.entities.filter((e) => e !== entity && e.alive && e.ffaId !== entity.ffaId);
+    let best = own[0];
+    let bestScore = -Infinity;
+    for (const c of own) {
+      let minDist = 60;
+      for (const e of enemies) {
+        const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
+        if (d < minDist) minDist = d;
+      }
+      const score = minDist + Math.random() * 4;
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    this._placeEntity(entity, best, now, protect);
+  }
+
+  _placeEntity(entity, best, now, protect = true) {
     entity.pos.set(best.x, 0, best.z);
     entity.vy = 0;
     entity.grounded = true;
@@ -913,6 +978,12 @@ export class Game {
     victim.hp = 0;
     victim.deaths++;
 
+    // Mode TIM: hitung kill untuk tim penyerang.
+    if (this.matchMode === 'team' && attacker && attacker !== victim && attacker.team !== victim.team) {
+      this.teamKills[attacker.team] = (this.teamKills[attacker.team] || 0) + 1;
+      this.ui.setTeamScore(this.teamKills.blue, this.teamKills.red);
+    }
+
     if (victim.isPlayer) {
       this.input.firing = false;
       this.combo = 0;
@@ -1075,20 +1146,34 @@ export class Game {
     this.effects.clear();
 
     const scoreCfg = CONFIG.score;
+    const isTeam = this.matchMode === 'team';
     let rank = 'D';
-    for (const r of scoreCfg.ranks) {
-      if (this.score >= r.min) { rank = r.rank; break; }
+    if (isTeam) {
+      const margin = this.teamKills.blue - this.teamKills.red;
+      for (const r of scoreCfg.teamRanks) {
+        if (margin >= r.min) { rank = r.rank; break; }
+      }
+    } else {
+      for (const r of scoreCfg.ranks) {
+        if (this.score >= r.min) { rank = r.rank; break; }
+      }
     }
     const accuracy = this.shotsFired > 0 ? Math.min(100, Math.round((this.shotsHit / this.shotsFired) * 100)) : 0;
-    const timeUsed = CONFIG.matchDuration - Math.max(0, this.matchTimer);
+    const timeUsed = this.matchDuration - Math.max(0, this.matchTimer);
+
+    // FFA memakai skor combo; TIM memakai skor kill tim + bonus kemenangan.
+    const totalScore = isTeam
+      ? this.score + (this.teamKills.blue > this.teamKills.red ? scoreCfg.teamWinBonus : 0)
+      : this.score;
 
     const { stats, isNewBest } = storage.saveLastMatch({
-      score: this.score,
+      score: totalScore,
       rank,
       kills: this.player.kills,
       deaths: this.player.deaths,
       bestCombo: this.bestCombo,
       accuracy,
+      mode: this.matchMode,
       date: Date.now(),
     });
     this.ui.updateBestStats(stats);
@@ -1097,18 +1182,21 @@ export class Game {
     this.ui.setScreen('results');
     this.ui.showResults({
       rank,
-      score: this.score,
+      score: totalScore,
       isNewBest,
       kills: this.player.kills,
       deaths: this.player.deaths,
       bestCombo: this.bestCombo,
       accuracy,
       timeText: formatTime(timeUsed),
-      bestScore: stats.bestScore || this.score,
+      bestScore: stats.bestScore || totalScore,
+      mode: this.matchMode,
+      teamBlue: this.teamKills.blue,
+      teamRed: this.teamKills.red,
     });
 
-    if (isNewBest && this.score > 0) this.audio.newBest();
-    else if (this.score > 0) this.audio.victory();
+    if (isNewBest && totalScore > 0) this.audio.newBest();
+    else if (totalScore > 0) this.audio.victory();
     else this.audio.ui();
   }
 

@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 
+## [3.1.0] — 2026-12-24 — Map lebih luas, mode TIM, warna lebih tenang
+
+Umpan balik: map FFA terasa sempit dan bentuknya kurang cocok, warna map terlalu menyilaukan sehingga musuh sulit terlihat, dan ingin bisa memilih TIM atau FFA saat menekan MAIN.
+
+### Map & Visual
+- Map dirombak menjadi **88 × 64** (dari 68 × 48): plaza tengah dengan menara dan empat gerbang, lane tengah, dinding vertikal samping, **4 ruang pojok berbentuk L**, cover dekat zona tim, dan kubus diagonal. Spawn FFA 16 titik, pickup 12 titik.
+- Palet diredam: tembok didesaturasi (body gelap + strip aksen tipis), lantai lebih gelap dengan grid halus, lampu netral tanpa warna yang memutihkan. Bot tetap magenta (musuh) / teal (sekutu) agar menonjol.
+- Hamparan gelap di luar arena supaya horizon tidak tampak kosong.
+
+### Mode TIM / FFA
+- Menu kini punya pemilih **FFA / TIM** di atas tombol MAIN; hint menjelaskan aturan tiap mode.
+- **FFA**: kamu vs 5 bot, 90 detik (seperti v3.0).
+- **TIM (3v3)**: kamu + 2 sekutu (teal) vs 3 bot musuh (magenta), 120 detik, skor kill tim di HUD, rank dari margin kill, bonus +500 bila menang.
+- Spawn tim di sisi berlawanan arena; `MAIN LAGI` mengulang mode yang sama.
+
+### Teknis
+- `models.js`: material per tim di-cache dan bisa ditukar (`setRobotTeam`) tanpa membuat ulang model. `Combatant` menyimpan `team`.
+- `Game.js`: `_assignTeams`, `_spawnEntityTeam`, `teamKills`, hasil akhir TIM; `ui.js`: `setMode`, `setTeamScore`, `setModeTag`, hasil per mode.
+- `navigation.js` otomatis menyesuaikan ukuran map (44 × 32 sel).
+
 ## [3.0.0] — 2026-12-24 — MY FPS ARCADE: Skor Attack
 
 Pivot desain ke **Krunker-like retro arcade**: satu loop skor 90 detik yang cepat, power-up, dash, layout tombol yang bisa diedit & dibagikan, plus perbaikan lag/delay di HP.

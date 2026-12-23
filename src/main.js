@@ -45,10 +45,10 @@ async function boot() {
 
   // --- scene ---
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x100726);
-  scene.fog = new THREE.Fog(0x100726, 38, 105);
+  scene.background = new THREE.Color(0x0e0d16);
+  scene.fog = new THREE.Fog(0x0e0d16, 45, 130);
 
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.08, 220);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.08, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
 
@@ -67,17 +67,17 @@ async function boot() {
       if (game) game.onSettingsChanged();
     },
     handlers: {
-      onPlay: () => {
+      onPlay: (mode) => {
         enterFullscreen();
         audio.unlock();
-        game.startMatch();
+        game.startMatch(mode || 'ffa');
       },
       onPause: () => game.pauseGame(),
       onResume: () => game.resumeGame(),
       onQuit: () => game.toMenu(),
       onRematch: () => {
         audio.unlock();
-        game.startMatch();
+        game.startMatch(game.matchMode);
       },
       onMenu: () => game.toMenu(),
       onToggleFullscreen: () => {

@@ -32,6 +32,7 @@ export class UI {
     this.vignetteTimer = null;
     this.minimap = null;
     this._c = {};
+    this.selectedMode = 'ffa';
 
     this._bind();
     this.syncSettings();
@@ -48,7 +49,7 @@ export class UI {
       if (el) el.addEventListener('click', (e) => { this.audio.unlock(); this.audio.ui(); fn(e); });
     };
 
-    click('btn-play', () => this.handlers.onPlay?.());
+    click('btn-play', () => this.handlers.onPlay?.(this.selectedMode || 'ffa'));
     click('btn-howto', () => this.openModal('howto'));
     click('btn-settings', () => this.openModal('settings'));
     click('btn-pause', () => this.handlers.onPause?.());
@@ -64,6 +65,14 @@ export class UI {
         this.audio.unlock();
         this.audio.ui();
         this.closeModal(btn.dataset.close);
+      });
+    });
+
+    document.querySelectorAll('#mode-seg button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.ui();
+        this.setMode(btn.dataset.mode);
       });
     });
 
@@ -117,6 +126,48 @@ export class UI {
     const fsHandler = () => this.refreshFullscreenUI();
     document.addEventListener('fullscreenchange', fsHandler);
     document.addEventListener('webkitfullscreenchange', fsHandler);
+  }
+
+  // -------------------------------------------------------------------------
+  // Mode (FFA / TIM)
+  // -------------------------------------------------------------------------
+  setMode(mode) {
+    this.selectedMode = mode === 'team' ? 'team' : 'ffa';
+    document.querySelectorAll('#mode-seg button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mode === this.selectedMode);
+    });
+    const tag = $('mode-tag');
+    if (tag) {
+      tag.textContent = this.selectedMode === 'team' ? 'TIM 3v3' : 'FFA';
+      tag.dataset.mode = this.selectedMode;
+    }
+    const hint = $('play-hint');
+    if (hint) {
+      hint.textContent = this.selectedMode === 'team'
+        ? 'TIM: kamu + 2 sekutu vs 3 bot · 2 menit'
+        : 'FFA: kamu vs 5 bot · 90 detik';
+    }
+  }
+
+  setModeTag(text) {
+    const tag = $('mode-tag');
+    if (tag) tag.textContent = text;
+    const el = $('team-score');
+    if (el) {
+      el.classList.toggle('hidden', !text.startsWith('TIM'));
+      this._c.team = null;
+    }
+  }
+
+  setTeamScore(blue, red) {
+    const el = $('team-score');
+    if (!el) return;
+    el.classList.remove('hidden');
+    const key = blue + '|' + red;
+    if (this._c.team === key) return;
+    this._c.team = key;
+    $('team-blue').textContent = String(blue);
+    $('team-red').textContent = String(red);
   }
 
   updateSetting(key, value) {
@@ -245,6 +296,8 @@ export class UI {
     this.setDashCooldown(0);
     this.setFpsMeter(null);
     this.hideDeath();
+    const ts = $('team-score');
+    if (ts) ts.classList.add('hidden');
     $('killfeed').replaceChildren();
     $('damage-arrows').replaceChildren();
     $('shot-feedback').className = '';
@@ -400,7 +453,7 @@ export class UI {
     item.className = 'kf-item' + (opts.me ? ' me' : '');
     const mk = (ent) => {
       const s = document.createElement('span');
-      s.className = ent.isPlayer ? 'b' : 'r';
+      s.className = ent.isPlayer || ent.team === 'blue' ? 'b' : 'r';
       s.textContent = ent.name;
       return s;
     };
@@ -457,9 +510,12 @@ export class UI {
   // -------------------------------------------------------------------------
   // Hasil (Skor Attack)
   // -------------------------------------------------------------------------
-  showResults({ rank, score, isNewBest, kills, deaths, bestCombo, accuracy, timeText, bestScore }) {
-    $('results-eyebrow').textContent = 'WAKTU HABIS';
-    $('results-title').textContent = 'SKOR ATTACK';
+  showResults({ rank, score, isNewBest, kills, deaths, bestCombo, accuracy, timeText, bestScore, mode = 'ffa', teamBlue = 0, teamRed = 0 }) {
+    const isTeam = mode === 'team';
+    $('results-eyebrow').textContent = isTeam
+      ? (teamBlue > teamRed ? 'TIM BIRU MENANG' : teamBlue < teamRed ? 'TIM MERAH MENANG' : 'SERI')
+      : 'WAKTU HABIS';
+    $('results-title').textContent = isTeam ? 'SKOR ATTACK · TIM' : 'SKOR ATTACK · FFA';
     const badge = $('results-rank');
     badge.textContent = rank;
     badge.dataset.rank = rank;
@@ -474,6 +530,8 @@ export class UI {
       ['COMBO TERBAIK', '×' + bestCombo],
       ['AKURASI', accuracy + '%'],
     ];
+    if (isTeam) items.push(['TIM BIRU', String(teamBlue)], ['TIM MERAH', String(teamRed)]);
+    stats.classList.toggle('wide', items.length > 4);
     for (const [label, value] of items) {
       const box = document.createElement('div');
       box.className = 'stat-box';
