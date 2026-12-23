@@ -1,21 +1,22 @@
 import * as THREE from 'three';
-import { CONFIG, TEAM_BLUE } from '../core/config.js';
+import { CONFIG } from '../core/config.js';
 import { createRobotInstance } from './models.js';
 
 let nextId = 1;
 
 // ============================================================================
-// Combatant — data satu petarung (pemain atau bot), beserta model & animasinya.
-// Posisi `pos` adalah posisi KAKI di dunia (y = tinggi di atas lantai).
+// Combatant — satu petarung FFA (pemain atau bot), model & statusnya.
+// Semua petarung saling serang (ffaId berbeda = musuh).
+// Posisi `pos` adalah posisi KAKI di dunia.
 // ============================================================================
 
 export class Combatant {
-  constructor({ name, team, isPlayer = false }) {
+  constructor({ name, isPlayer = false, ffaId = 0 }) {
     this.id = nextId++;
     this.name = name;
-    this.team = team;
     this.isPlayer = isPlayer;
     this.isBot = !isPlayer;
+    this.ffaId = ffaId;
 
     this.pos = new THREE.Vector3();
     this.yaw = 0;          // bot: arah hadap (rad), forward = (sin, 0, cos)
@@ -31,17 +32,22 @@ export class Combatant {
     this.alive = true;
     this.spawnProtectUntil = 0;
     this.respawnAt = 0;
+    this.lastDamageAt = -99;
+
+    // power-up (pemain)
+    this.shield = 0;
+    this.shieldUntil = 0;
+    this.overdriveUntil = 0;
+
+    // dash (pemain)
+    this.dashUntil = 0;
+    this.dashReadyAt = 0;
+    this.dashDirX = 0;
+    this.dashDirZ = -1;
 
     this.lastShot = 0;
-    this.ammo = CONFIG.weapon.magazine;
-    this.reloading = false;
-    this.reloadStart = 0;
-    this.reloadEnd = 0;
-
     this.kills = 0;
     this.deaths = 0;
-    this.assists = 0;
-    this.score = 0;
     this.recentAttackers = new Map(); // attacker -> timestamp
 
     // model (bot)
@@ -54,12 +60,8 @@ export class Combatant {
     this.ai = null;
   }
 
-  get scoreValue() {
-    return this.kills * 10 + this.assists * 5 - this.deaths * 2;
-  }
-
   attachRobot(asset, scene) {
-    this.robot = createRobotInstance(asset, this.team);
+    this.robot = createRobotInstance(asset, 'red');
     scene.add(this.robot.root);
     this._createHealthBar();
   }
@@ -90,20 +92,18 @@ export class Combatant {
     const w = 128;
     const h = 18;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(4, 8, 17, 0.82)';
+    ctx.fillStyle = 'rgba(8, 4, 22, 0.82)';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+    ctx.strokeStyle = 'rgba(255, 214, 255, 0.55)';
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
     const ratio = Math.max(0, Math.min(1, this.hp / CONFIG.maxHealth));
-    ctx.fillStyle = this.team === TEAM_BLUE ? '#38bdf8' : '#fb7185';
+    ctx.fillStyle = '#ff4fa3';
     ctx.fillRect(4, 4, Math.round((w - 8) * ratio), h - 8);
     if (this._hpTex) this._hpTex.needsUpdate = true;
-    // Tampilkan bar hanya saat bot terluka (mengurangi clutter di layar HP).
     if (this.hpSprite) this.hpSprite.visible = this.alive && this.hp < CONFIG.maxHealth;
   }
 
-  /** Posisi bola tubuh & kepala (tengah) di dunia. */
   bodyCenter(out) {
     return out.set(this.pos.x, this.pos.y + CONFIG.bodySphere.y, this.pos.z);
   }
@@ -121,14 +121,17 @@ export class Combatant {
     this.alive = true;
     this.kills = 0;
     this.deaths = 0;
-    this.assists = 0;
-    this.score = 0;
     this.recentAttackers.clear();
-    this.ammo = CONFIG.weapon.magazine;
-    this.reloading = false;
     this.spawnProtectUntil = 0;
     this.respawnAt = 0;
+    this.lastDamageAt = -99;
     this.vy = 0;
     this.grounded = true;
+    this.shield = 0;
+    this.shieldUntil = 0;
+    this.overdriveUntil = 0;
+    this.dashUntil = 0;
+    this.dashReadyAt = 0;
+    this.lastShot = 0;
   }
 }

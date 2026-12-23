@@ -1,21 +1,18 @@
 import * as THREE from 'three';
-import { CONFIG, TEAM_BLUE, TEAM_RED, BOT_NAMES } from '../core/config.js';
+import { CONFIG, BOT_NAMES } from '../core/config.js';
 import { storage } from '../core/storage.js';
 import { MAP } from './mapData.js';
 import { Combatant } from './combatant.js';
 import { updateBotAI, resetBotState, alertBot } from '../ai/ai.js';
 
 // ============================================================================
-// Game — state machine (menu → countdown → playing ⇄ paused → ended),
-// simulasi pertandingan, hitscan, respawn, skor, dan render loop.
+// Game — SKOR ATTACK retro arcade:
+// menu → countdown → playing (FFA vs 5 bot, 90 dtk) ⇄ paused → ended.
 // ============================================================================
 
 const _dir = new THREE.Vector3();
 const _origin = new THREE.Vector3();
 const _hit = new THREE.Vector3();
-const _cBody = new THREE.Vector3();
-const _cHead = new THREE.Vector3();
-const _tmp = new THREE.Vector3();
 
 function nowSec() {
   return performance.now() / 1000;
@@ -65,8 +62,6 @@ export class Game {
 
     // match state
     this.matchTimer = CONFIG.matchDuration;
-    this.blueScore = 0;
-    this.redScore = 0;
     this.lastTimerSec = -1;
     this.countdownEnd = 0;
     this.countdownLast = 0;
@@ -74,18 +69,34 @@ export class Game {
     this.lastRespawnShown = -1;
     this.nextMinimapAt = 0;
 
-    // adaptive quality
-    this.pixelScale = 1;
+    // skor & combo
+    this.score = 0;
+    this.combo = 0;
+    this.comboUntil = 0;
+    this.bestCombo = 0;
+    this.lastKillAt = -99;
+    this.shotsFired = 0;
+    this.shotsHit = 0;
+
+    // kamera & gerak
+    this.vel = new THREE.Vector2(0, 0);
+    this.camKick = 0;
+
+    // performa
+    this.pixelScale = 0.92;
     this.perfTime = 0;
     this.perfFrames = 0;
     this.perfCooldown = 0;
-    this._raf = this._raf.bind(this);
+    this.fps = 0;
+    this._fpsAccum = 0;
+    this._fpsFrames = 0;
+    this.debugFps = /[?&]debug=1/.test(location.search) || location.hash.includes('debug');
+    this._overdriveOn = false;
 
+    this._raf = this._raf.bind(this);
     this._createEntities();
     this._createPickups();
-
     this.ui.initMinimap(world);
-    this.ui.setTarget(CONFIG.killTarget);
   }
 
   // -------------------------------------------------------------------------
@@ -95,54 +106,87 @@ export class Game {
     this.entities = [];
     this.bots = [];
 
-    this.player = new Combatant({ name: 'Kamu', team: TEAM_BLUE, isPlayer: true });
+    this.player = new Combatant({ name: 'KAMU', isPlayer: true, ffaId: 0 });
     this.player.yawView = 0;
     this.player.pitchView = 0;
-    this.vel = new THREE.Vector2(0, 0); // kecepatan horizontal pemain (x,z)
-    this.camKick = 0;
-    this.emptyAt = 0;
     this.entities.push(this.player);
 
-    for (const team of [TEAM_BLUE, TEAM_RED]) {
-      for (const name of BOT_NAMES[team]) {
-        const bot = new Combatant({ name, team, isPlayer: false });
-        bot.attachRobot(this.asset, this.scene);
-        this.entities.push(bot);
-        this.bots.push(bot);
-        bot._prevX = 0;
-        bot._prevZ = 0;
-      }
+    for (let i = 0; i < CONFIG.botCount; i++) {
+      const bot = new Combatant({ name: BOT_NAMES[i] || `BOT-${i + 1}`, isPlayer: false, ffaId: i + 1 });
+      bot.attachRobot(this.asset, this.scene);
+      this.entities.push(bot);
+      this.bots.push(bot);
+      bot._prevX = 0;
+      bot._prevZ = 0;
     }
   }
 
-  _createPickups() {
-    this.pickups = [];
-    // Satu kubus bertekstur medkit per pickup → 1 draw call (bukan 5).
+  _pickupTexture(type) {
     const c = document.createElement('canvas');
     c.width = 64;
     c.height = 64;
     const ctx = c.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 64, 64);
-    grad.addColorStop(0, '#34d399');
-    grad.addColorStop(1, '#15803d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.strokeStyle = '#bbf7d0';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 60, 60);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(26, 12, 12, 40);
-    ctx.fillRect(12, 26, 40, 12);
+
+    if (type === 'medkit') {
+      grad.addColorStop(0, '#34d399');
+      grad.addColorStop(1, '#15803d');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 60, 60);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(26, 12, 12, 40);
+      ctx.fillRect(12, 26, 40, 12);
+    } else if (type === 'overdrive') {
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(1, '#ea580c');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#fff7cc'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 60, 60);
+      // ikon petir
+      ctx.fillStyle = '#2a0d00';
+      ctx.beginPath();
+      ctx.moveTo(37, 8); ctx.lineTo(17, 35); ctx.lineTo(29, 35); ctx.lineTo(24, 56);
+      ctx.lineTo(47, 27); ctx.lineTo(34, 27); ctx.lineTo(43, 8);
+      ctx.closePath(); ctx.fill();
+    } else {
+      grad.addColorStop(0, '#67e8f9');
+      grad.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#cffafe'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 60, 60);
+      // ikon perisai
+      ctx.fillStyle = '#f0fdff';
+      ctx.beginPath();
+      ctx.moveTo(32, 9); ctx.lineTo(51, 16); ctx.lineTo(49, 36);
+      ctx.quadraticCurveTo(44, 50, 32, 56); ctx.quadraticCurveTo(20, 50, 15, 36);
+      ctx.lineTo(13, 16); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.moveTo(32, 17); ctx.lineTo(43, 21); ctx.lineTo(42, 34);
+      ctx.quadraticCurveTo(39, 43, 32, 47); ctx.quadraticCurveTo(25, 43, 22, 34);
+      ctx.lineTo(21, 21); ctx.closePath(); ctx.fill();
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const geo = new THREE.BoxGeometry(0.78, 0.78, 0.78);
-    const mat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 });
+    return tex;
+  }
 
+  _createPickups() {
+    this.pickups = [];
+    const geo = new THREE.BoxGeometry(0.74, 0.74, 0.74);
+    const materials = {};
+    for (const type of ['medkit', 'overdrive', 'shield']) {
+      const tex = this._pickupTexture(type);
+      materials[type] = new THREE.MeshLambertMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.42,
+      });
+    }
     for (const spot of MAP.pickups) {
-      const box = new THREE.Mesh(geo, mat);
-      box.position.set(spot.x, 1.05, spot.z);
-      this.scene.add(box);
-      this.pickups.push({ x: spot.x, z: spot.z, baseY: 1.05, mesh: box, active: true, respawnAt: 0, angle: Math.random() * 6 });
+      const mesh = new THREE.Mesh(geo, materials[spot.type]);
+      mesh.position.set(spot.x, 1.0, spot.z);
+      this.scene.add(mesh);
+      this.pickups.push({
+        type: spot.type, x: spot.x, z: spot.z, baseY: 1.0, mesh,
+        active: true, respawnAt: 0, angle: Math.random() * 6,
+      });
     }
   }
 
@@ -159,22 +203,21 @@ export class Game {
     this.input.setEnabled(false);
     this.input.exitPointerLock();
     this.viewmodel.setVisible(false);
+    this.viewmodel.setOverdrive(false);
     this.ui.setState('menu');
     this.ui.setScreen('menu');
     this.ui.hideCountdown();
     this.ui.setSpawnProtect(null);
-    this.ui.showReload(null);
     this.ui.hideDeath();
+    this.ui.setFpsMeter(null);
+    this.ui.updateBestStats(storage.loadStats());
     this.effects.clear();
     this._initShowcase();
-    this.ui.updateLastMatch(storage.loadStats());
   }
 
   _initShowcase() {
-    // Bot berdiri di arena sebagai latar menu (idle, tanpa AI).
     const spots = [
-      [-11, 9, TEAM_BLUE], [10, 10, TEAM_BLUE], [-17, 2, TEAM_BLUE],
-      [12, -9, TEAM_RED], [-11, -10, TEAM_RED], [18, -4, TEAM_RED], [0, -16, TEAM_RED],
+      [-9, 6.5], [9, 7.5], [-13, -3], [12, -6], [0, -11.5],
     ];
     this.bots.forEach((bot, i) => {
       const s = spots[i % spots.length];
@@ -191,11 +234,17 @@ export class Game {
       if (bot.hpSprite) bot.hpSprite.visible = false;
       if (!bot.ai) resetBotState(bot, this.now);
     });
-    this.pickups.forEach((p) => { p.active = true; p.mesh.visible = true; });
+    this.pickups.forEach((p) => {
+      p.active = true;
+      p.mesh.visible = true;
+      p.mesh.position.set(p.x, p.baseY, p.z);
+    });
+    this._updateMenuCamera();
+  }
 
-    // kamera orbit di tengah arena
-    const ang = this.elapsed * 0.1;
-    this.camera.position.set(Math.sin(ang) * 27, 8.6 + Math.sin(this.elapsed * 0.2) * 1.2, Math.cos(ang) * 27);
+  _updateMenuCamera() {
+    const ang = this.elapsed * 0.12;
+    this.camera.position.set(Math.sin(ang) * 22, 7.4 + Math.sin(this.elapsed * 0.25) * 1.1, Math.cos(ang) * 22);
     this.camera.lookAt(0, 1.3, 0);
   }
 
@@ -203,45 +252,46 @@ export class Game {
     this.audio.unlock();
     const now = nowSec();
     this.now = now;
-    this.blueScore = 0;
-    this.redScore = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.comboUntil = 0;
+    this.bestCombo = 0;
+    this.lastKillAt = -99;
+    this.shotsFired = 0;
+    this.shotsHit = 0;
     this.matchTimer = CONFIG.matchDuration;
     this.lastTimerSec = -1;
     this.lastRespawnShown = -1;
     this.countdownHideAt = 0;
-    this.emptyAt = 0;
     this.camKick = 0;
     this.vel.set(0, 0);
+    this._overdriveOn = false;
 
     this.ui.resetHud();
-    this.ui.setScore(0, 0);
+    this.ui.setScore(0);
     this.ui.setTimer(CONFIG.matchDuration);
-    this.ui.setKDA(0, 0, 0);
-    this.ui.setTarget(CONFIG.killTarget);
+    this.ui.setKDA(0, 0);
     this.viewmodel.setVisible(true);
-    this.viewmodel.setReloading(null);
+    this.viewmodel.setOverdrive(false);
     this.effects.clear();
+    this._setFov(72);
 
-    // reset pickups
-    this.pickups.forEach((p, i) => {
+    // reset pickup
+    this.pickups.forEach((p) => {
       p.active = true;
       p.mesh.visible = true;
       p.respawnAt = 0;
-      p.x = MAP.pickups[i].x;
-      p.z = MAP.pickups[i].z;
       p.mesh.position.set(p.x, p.baseY, p.z);
     });
 
-    // reset entities lalu spawn (alive=false dulu agar pemilihan titik spawn
-    // tidak terkunci oleh posisi lama dari match / showcase sebelumnya)
+    // reset entity lalu spawn
     for (const e of this.entities) {
       e.resetForMatch();
       e.alive = false;
       e.pos.set(0, -999, 0);
-      e.spawnProtectUntil = 0;
     }
     this._spawnEntity(this.player, now, true, true);
-    for (const bot of this.bots) this._spawnEntity(bot, now);
+    for (const bot of this.bots) this._spawnEntity(bot, now, true, false);
     this.ui.drawMinimap(this.entities, this.pickups, this.player);
 
     this.state = 'countdown';
@@ -298,10 +348,7 @@ export class Game {
   }
 
   handlePointerLockLost() {
-    if (this.state === 'playing' && !this.input.isTouch) {
-      // Sedang memegang tombol tembak bukan alasan untuk pause; pointer lock lepas = Esc.
-      this.pauseGame();
-    }
+    if (this.state === 'playing' && !this.input.isTouch) this.pauseGame();
   }
 
   handleVisibility() {
@@ -312,26 +359,24 @@ export class Game {
   // Spawn & respawn
   // -------------------------------------------------------------------------
   _spawnEntity(entity, now, protect = true, preferredFirst = false) {
-    const candidates = entity.team === TEAM_BLUE ? MAP.spawns.blue : MAP.spawns.red;
-
-    // Pilih titik spawn yang paling jauh dari musuh yang masih hidup.
+    const candidates = MAP.spawns;
     let best = candidates[0];
+
     if (!preferredFirst) {
       let bestScore = -Infinity;
       for (const c of candidates) {
-        let minEnemy = 40;
+        let minDist = 60;
         for (const e of this.entities) {
-          if (e === entity || e.team === entity.team || !e.alive) continue;
+          if (e === entity || !e.alive) continue;
           const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
-          if (d < minEnemy) minEnemy = d;
+          if (d < minDist) minDist = d;
         }
-        // hindari menumpuk dengan sekutu ATAU pemain
         let occupied = 0;
         for (const e of this.entities) {
-          if (e === entity || e.team !== entity.team || !e.alive) continue;
-          if (Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 3.2) occupied -= 14;
+          if (e === entity || !e.alive) continue;
+          if (Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 3.0) occupied -= 16;
         }
-        const score = Math.min(minEnemy, 40) + occupied + Math.random() * 3;
+        const score = Math.min(minDist, 40) + occupied + Math.random() * 5;
         if (score > bestScore) { bestScore = score; best = c; }
       }
     }
@@ -341,28 +386,39 @@ export class Game {
     entity.grounded = true;
     entity.alive = true;
     entity.hp = CONFIG.maxHealth;
-    entity.ammo = CONFIG.weapon.magazine;
-    entity.reloading = false;
+    entity.lastDamageAt = -99;
+    entity.shield = 0;
+    entity.shieldUntil = 0;
+    entity.overdriveUntil = 0;
+    entity.dashUntil = 0;
+    entity.dashReadyAt = 0;
+    entity.lastShot = 0;
     entity.spawnProtectUntil = protect ? now + CONFIG.spawnProtection : 0;
     entity.recentAttackers.clear();
 
+    const yawToCenter = Math.atan2(best.x, best.z);
+
     if (entity.isPlayer) {
-      // Hadap ke tengah arena (kamera yaw=0 menghadap −Z).
-      entity.yawView = Math.atan2(best.x, best.z);
+      entity.yawView = yawToCenter;
       entity.pitchView = 0;
       this.vel.set(0, 0);
       this.camKick = 0;
+      this._setFov(72);
       this.camera.position.set(entity.pos.x, CONFIG.player.eyeHeight, entity.pos.z);
       this.camera.rotation.set(0, entity.yawView, 0, 'YXZ');
       this.input.firing = false;
+      this.input.jumpQueued = false;
+      this.input.dashQueued = false;
+      this.viewmodel.setOverdrive(false);
+      this._overdriveOn = false;
       this.ui.setHealth(CONFIG.maxHealth);
-      this.ui.setAmmo(CONFIG.weapon.magazine, CONFIG.weapon.magazine, false);
-      this.ui.showReload(null);
+      this.ui.setBuffs(null, 0);
+      this.ui.setDashCooldown(0);
+      this.ui.setKDA(entity.kills, entity.deaths);
       this.ui.hideDeath();
       this.viewmodel.setVisible(true);
-      this.viewmodel.setReloading(null);
     } else {
-      entity.yaw = Math.atan2(-best.x, -best.z);
+      entity.yaw = Math.PI + yawToCenter + (Math.random() - 0.5) * 0.2;
       entity.pitch = 0;
       entity.robot.root.position.copy(entity.pos);
       entity.robot.root.rotation.y = entity.yaw;
@@ -370,8 +426,6 @@ export class Game {
       entity.robot.play('Idle', { force: true, fade: 0.1 });
       entity.updateHealthBar();
       resetBotState(entity, now);
-      // Arahkan bot ke tengah arena (sedikit acak)
-      entity.yaw = Math.atan2(-best.x + (Math.random() - 0.5) * 10, -best.z);
     }
   }
 
@@ -379,12 +433,18 @@ export class Game {
     this._spawnEntity(this.player, now);
     this.audio.pickup();
     this.ui.hideDeath();
-    this._updateKdaUI();
   }
 
   _respawnBot(bot, now) {
     this._spawnEntity(bot, now);
     resetBotState(bot, now);
+  }
+
+  _setFov(fov) {
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -404,7 +464,7 @@ export class Game {
     } else if (this.state === 'countdown') {
       this._updateCountdown(dt);
     } else if (this.state === 'playing') {
-      this._updatePlaying(dt);
+      this._updatePlaying(dt, rawDt);
     }
 
     this._trackPerformance(rawDt, ms);
@@ -412,12 +472,10 @@ export class Game {
   }
 
   _updateMenu(dt) {
-    const ang = this.elapsed * 0.1;
-    this.camera.position.set(Math.sin(ang) * 27, 8.6 + Math.sin(this.elapsed * 0.2) * 1.2, Math.cos(ang) * 27);
-    this.camera.lookAt(0, 1.3, 0);
+    this._updateMenuCamera();
     for (const bot of this.bots) bot.robot.mixer.update(dt);
     for (const p of this.pickups) {
-      p.angle += dt * 1.2;
+      p.angle += dt * 1.4;
       p.mesh.rotation.y = p.angle;
       p.mesh.position.y = p.baseY + Math.sin(p.angle * 2) * 0.12;
     }
@@ -428,12 +486,11 @@ export class Game {
     const remaining = this.countdownEnd - this.now;
     for (const bot of this.bots) bot.robot.mixer.update(dt);
     for (const p of this.pickups) {
-      p.angle += dt * 1.2;
+      p.angle += dt * 1.4;
       p.mesh.rotation.y = p.angle;
       p.mesh.position.y = p.baseY + Math.sin(p.angle * 2) * 0.12;
     }
     this.effects.update(dt);
-    if (this.isUpdatingSize) return;
 
     for (const e of this.entities) {
       if (e.isPlayer) {
@@ -459,10 +516,10 @@ export class Game {
     }
   }
 
-  _updatePlaying(dt) {
+  _updatePlaying(dt, rawDt) {
     const now = this.now;
 
-    // timer
+    // 1) timer
     this.matchTimer -= dt;
     const sec = Math.max(0, Math.ceil(this.matchTimer));
     if (sec !== this.lastTimerSec) {
@@ -471,7 +528,7 @@ export class Game {
     }
     if (this.matchTimer <= 0) {
       this.matchTimer = 0;
-      this.endMatch('time');
+      this.endMatch();
       return;
     }
 
@@ -480,11 +537,11 @@ export class Game {
       this.ui.hideCountdown();
     }
 
-    // 1) pemain
+    // 2) pemain
     this._updatePlayer(dt, now);
     if (this.state !== 'playing') return;
 
-    // 2) bot
+    // 3) bot FFA
     const botCtx = {
       world: this.world,
       nav: this.nav,
@@ -512,24 +569,23 @@ export class Game {
       if (!bot.grounded && bot.pos.y > 0.08) {
         bot.robot.play('Jump', { loop: true, fade: 0.08 });
       } else if (moved > 0.004) {
-        bot.robot.play('Running', { loop: true, fade: 0.16, timeScale: 1.15 });
+        bot.robot.play('Running', { loop: true, fade: 0.16, timeScale: 1.2 });
       } else {
         bot.robot.play('Idle', { loop: true, fade: 0.16 });
       }
       bot.robot.mixer.update(dt);
     }
-
     if (this.state !== 'playing') return;
 
-    // 3) pickup
+    // 4) pickup & efek
     this._updatePickups(dt, now);
-    // 4) efek
     this.effects.update(dt);
+
     // 5) viewmodel
     this.viewmodel.update(dt, {
       lookDX: this._lastLookDX || 0,
       lookDY: this._lastLookDY || 0,
-      moving: this.vel.lengthSq() > 1.2,
+      moving: this.vel.lengthSq() > 1.5,
       grounded: this.player.grounded,
     });
     this._lastLookDX = 0;
@@ -540,13 +596,27 @@ export class Game {
       this.nextMinimapAt = now + 0.1;
       this.ui.drawMinimap(this.entities, this.pickups, this.player);
     }
+
+    // 7) FPS meter
+    if (this.settings.showFps || this.debugFps) {
+      this._fpsAccum += rawDt;
+      this._fpsFrames++;
+      if (this._fpsAccum >= 0.5) {
+        this.fps = this._fpsFrames / this._fpsAccum;
+        this._fpsAccum = 0;
+        this._fpsFrames = 0;
+        const dpr = this.renderer.getPixelRatio();
+        const calls = this.renderer.info.render.calls;
+        this.ui.setFpsMeter(`${Math.round(this.fps)} FPS · ${dpr.toFixed(2)}x · ${calls} DC`);
+      }
+    }
   }
 
   _updatePlayer(dt, now) {
     const player = this.player;
     const cfg = CONFIG.player;
 
-    // --- look ---
+    // --- look (diproses langsung, tanpa smoothing) ---
     const look = this.input.consumeLook();
     this._lastLookDX = look.dx;
     this._lastLookDY = look.dy;
@@ -559,30 +629,10 @@ export class Game {
       player.pitchView = Math.max(-lim, Math.min(lim, player.pitchView));
     }
 
-    // --- reload ---
-    if (player.alive) {
-      if (this.input.consumeReload() && !player.reloading && player.ammo < CONFIG.weapon.magazine) {
-        this._startReload(now);
-      }
-      if (player.reloading) {
-        if (now >= player.reloadEnd) {
-          player.reloading = false;
-          player.ammo = CONFIG.weapon.magazine;
-          this.ui.setAmmo(player.ammo, CONFIG.weapon.magazine, false);
-          this.ui.showReload(null);
-          this.viewmodel.setReloading(null);
-        } else {
-          const p = (now - player.reloadStart) / (CONFIG.weapon.reloadTime);
-          this.ui.showReload(p);
-          this.viewmodel.setReloading(Math.max(0, Math.min(1, p)));
-          this.ui.setAmmo(player.ammo, CONFIG.weapon.magazine, true);
-        }
-      }
-    }
-
-    // --- dead: countdown respawn ---
+    // --- mati: hitung respawn ---
     if (!player.alive) {
       this.input.consumeJump();
+      this.input.consumeDash();
       this.input.firing = false;
       const remaining = player.respawnAt - now;
       const n = Math.max(0, Math.ceil(remaining));
@@ -590,10 +640,25 @@ export class Game {
         this.lastRespawnShown = n;
         this.ui.updateRespawnCount(n);
       }
-      if (remaining <= 0) {
-        this._respawnPlayer(now);
-      }
+      if (remaining <= 0) this._respawnPlayer(now);
       return;
+    }
+
+    // --- regen HP (setelah jeda tanpa damage) ---
+    if (player.hp < CONFIG.maxHealth && now - player.lastDamageAt >= CONFIG.regenDelay) {
+      player.hp = Math.min(CONFIG.maxHealth, player.hp + CONFIG.regenRate * dt);
+      this.ui.setHealth(player.hp);
+    }
+
+    // --- shield & overdrive kedaluwarsa ---
+    if (player.shield > 0 && now >= player.shieldUntil) {
+      player.shield = 0;
+      player.shieldUntil = 0;
+    }
+    const overdriveActive = now < player.overdriveUntil;
+    if (overdriveActive !== this._overdriveOn) {
+      this._overdriveOn = overdriveActive;
+      this.viewmodel.setOverdrive(overdriveActive);
     }
 
     // --- gerak ---
@@ -604,11 +669,35 @@ export class Game {
     const rx = Math.cos(yaw);
     const rz = -Math.sin(yaw);
     const speed = cfg.speed;
-    const desiredX = (rx * axes.x + fx * axes.y) * speed;
-    const desiredZ = (rz * axes.x + fz * axes.y) * speed;
-    const k = 1 - Math.exp(-cfg.damping * dt);
-    this.vel.x += (desiredX - this.vel.x) * k;
-    this.vel.y += (desiredZ - this.vel.y) * k;
+    const moveX = rx * axes.x + fx * axes.y;
+    const moveZ = rz * axes.x + fz * axes.y;
+    const moving = Math.abs(axes.x) + Math.abs(axes.y) > 0.05;
+
+    // dash
+    if (this.input.consumeDash() && now >= player.dashReadyAt) {
+      let dx = moveX;
+      let dz = moveZ;
+      const ml = Math.hypot(dx, dz);
+      if (ml > 0.15) { dx /= ml; dz /= ml; } else { dx = fx; dz = fz; }
+      player.dashDirX = dx;
+      player.dashDirZ = dz;
+      player.dashUntil = now + cfg.dashDuration;
+      player.dashReadyAt = now + cfg.dashCooldown;
+      this.audio.dash();
+      this._buzz(14);
+    }
+    const dashing = now < player.dashUntil;
+
+    if (dashing) {
+      this.vel.x = player.dashDirX * cfg.dashSpeed;
+      this.vel.y = player.dashDirZ * cfg.dashSpeed;
+    } else {
+      const desiredX = moveX * speed;
+      const desiredZ = moveZ * speed;
+      const k = 1 - Math.exp(-cfg.damping * dt);
+      this.vel.x += (desiredX - this.vel.x) * k;
+      this.vel.y += (desiredZ - this.vel.y) * k;
+    }
 
     const r = cfg.radius;
     const nx = player.pos.x + this.vel.x * dt;
@@ -623,7 +712,7 @@ export class Game {
       player.vy = cfg.jumpSpeed;
       player.grounded = false;
       this.audio.jump();
-      this._buzz(10);
+      this._buzz(8);
     }
     if (!player.grounded) {
       player.vy -= cfg.gravity * dt;
@@ -635,56 +724,43 @@ export class Game {
       }
     }
 
-    // kamera
-    this.camKick += (0 - this.camKick) * Math.min(1, dt * 12);
+    // kamera + FOV kick saat dash
+    this.camKick += (0 - this.camKick) * Math.min(1, dt * 14);
+    this._setFov(72 + (dashing ? 5 : 0) + (overdriveActive ? 1 : 0));
     this.camera.position.set(player.pos.x, player.pos.y + cfg.eyeHeight, player.pos.z);
     this.camera.rotation.set(player.pitchView + this.camKick, yaw, 0, 'YXZ');
 
-    // --- tembak ---
-    const moving = this.vel.lengthSq() > 2.0;
-    if (this.input.firing && !player.reloading) {
-      if (player.ammo <= 0) {
-        if (now - this.emptyAt > 0.35) {
-          this.emptyAt = now;
-          this.audio.empty();
-        }
-      } else if (now - player.lastShot >= CONFIG.weapon.fireRate / 1000) {
-        this._shootPlayer(now, moving);
-      }
+    // --- tembak (tanpa ammo/reload; overdrive mempercepat) ---
+    if (this.input.firing) {
+      const rate = (CONFIG.weapon.fireRate / 1000) / (overdriveActive ? CONFIG.powerups.overdrive.fireRateMult : 1);
+      if (now - player.lastShot >= rate) this._shootPlayer(now, moving);
     }
 
-    // --- spawn protection ---
+    // --- HUD realtime ---
     const sp = player.spawnProtectUntil - now;
     this.ui.setSpawnProtect(sp > 0 ? sp : null);
+    this.ui.setDashCooldown(Math.max(0, player.dashReadyAt - now));
+    const odRemain = Math.max(0, player.overdriveUntil - now);
+    this.ui.setBuffs(odRemain > 0 ? odRemain : null, player.shield);
 
-    // sinkron UI ammo (non-reload)
-    if (!player.reloading) this.ui.setAmmo(player.ammo, CONFIG.weapon.magazine, false);
-    this._updateKdaUI();
-  }
-
-  _startReload(now) {
-    const player = this.player;
-    if (player.reloading) return;
-    player.reloading = true;
-    player.reloadStart = now;
-    player.reloadEnd = now + CONFIG.weapon.reloadTime;
-    this.audio.reload();
-    this.ui.setAmmo(player.ammo, CONFIG.weapon.magazine, true);
+    // combo kedaluwarsa
+    if (this.combo > 0 && now > this.comboUntil) {
+      this.combo = 0;
+    }
+    this.ui.setCombo(this.combo, this.combo > 0 ? (this.comboUntil - now) / CONFIG.score.comboWindow : 0);
   }
 
   _shootPlayer(now, moving) {
     const player = this.player;
     const w = CONFIG.weapon;
     player.lastShot = now;
-    player.ammo--;
-    this.ui.setAmmo(player.ammo, w.magazine, false);
+    this.shotsFired++;
 
     const yaw = player.yawView;
     const pitch = player.pitchView + this.camKick * 0.5;
     const cp = Math.cos(pitch);
     _dir.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
 
-    // spread
     let spread = w.spreadBase;
     if (moving) spread += w.spreadMove;
     if (!player.grounded) spread += w.spreadAir;
@@ -698,12 +774,10 @@ export class Game {
     this.viewmodel.fire();
     this.camKick += w.recoil;
     this.audio.shoot();
-    this._buzz(8);
+    this._buzz(7);
     this.ui.pulseCrosshair();
 
     this.resolveShot(player, _origin, _dir, w.damage, now, { playerShot: true });
-
-    if (player.ammo <= 0) this._startReload(now);
   }
 
   // -------------------------------------------------------------------------
@@ -711,14 +785,14 @@ export class Game {
   // -------------------------------------------------------------------------
   resolveShot(attacker, origin, dir, damage, now, opts = {}) {
     const maxDist = CONFIG.weapon.range;
-    let wallDist = this.world.raycastWalls(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist);
+    const wallDist = this.world.raycastWalls(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist);
     let bestT = Number.isFinite(wallDist) ? wallDist : maxDist;
     let bestTarget = null;
     let bestHead = false;
     let wallHit = Number.isFinite(wallDist);
 
     for (const e of this.entities) {
-      if (e === attacker || e.team === attacker.team || !e.alive) continue;
+      if (e === attacker || e.ffaId === attacker.ffaId || !e.alive) continue;
 
       const bodyT = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z,
         e.pos.x, e.pos.y + CONFIG.bodySphere.y, e.pos.z, CONFIG.bodySphere.r);
@@ -739,70 +813,73 @@ export class Game {
     }
 
     _hit.copy(dir).multiplyScalar(bestT).add(origin);
-    const tracerColor = attacker.team === TEAM_BLUE ? 0x93e4ff : 0xff8a9a;
-    this.effects.spawnTracer(origin, _hit, opts.botShot ? tracerColor : 0xfde68a);
+    const tracerColor = opts.botShot ? 0xff6bb5 : 0x67e8f9;
+    this.effects.spawnTracer(origin, _hit, tracerColor);
 
     if (bestTarget) {
-      // spawn protection → peluru memantul tanpa damage
       if (now < bestTarget.spawnProtectUntil) {
         this.effects.spawnImpact(_hit, 0x93c5fd);
         return { hit: false, blocked: true };
       }
-      const wasAlive = bestTarget.alive;
-      const hpBefore = bestTarget.hp;
       const amount = bestHead ? damage * CONFIG.weapon.headshotMultiplier : damage;
-      this.effects.spawnImpact(_hit, bestHead ? 0xffd166 : 0xff8a9a);
+      this.effects.spawnImpact(_hit, bestHead ? 0xffd166 : 0xff8ad8);
       const res = this._applyDamage(bestTarget, amount, attacker, bestHead, now);
 
       if (attacker.isPlayer) {
+        if (!res.blocked) this.shotsHit++;
         if (res.killed) {
-          this.audio.kill();
-          this._buzz([22, 16, 38]);
-          if (bestHead) {
-            this.ui.showHitmarker('head');
-            this.ui.showPopup('HEADSHOT', 'head');
-          } else {
-            this.ui.showHitmarker('kill');
-            this.ui.showPopup('KILL', 'kill');
-          }
-        } else {
+          // feedback kill & skor ditangani di _killEntity
+        } else if (!res.blocked) {
           this.audio.hit(bestHead);
           this.ui.showHitmarker(bestHead ? 'head' : '');
-          if (bestHead) this.ui.showPopup('HEADSHOT', 'head');
-          if (bestHead) this._buzz(22);
+          if (bestHead) {
+            this.ui.showPopup('HEADSHOT', 'head');
+            this._buzz(20);
+          }
         }
       }
-      void wasAlive; void hpBefore;
-    } else if (wallHit) {
-      this.effects.spawnImpact(_hit, 0xfde68a);
+      return { hit: true, killed: !!res.killed, blocked: !!res.blocked };
     }
-    return { hit: !!bestTarget };
+    if (wallHit) this.effects.spawnImpact(_hit, 0xfde68a);
+    return { hit: false };
   }
 
   _applyDamage(target, amount, attacker, headshot, now) {
     if (!target.alive) return { killed: false };
     if (now < target.spawnProtectUntil) return { blocked: true, killed: false };
 
-    target.hp = Math.max(0, target.hp - amount);
+    let remaining = amount;
+    target.lastDamageAt = now;
+
+    // perisai pemain menyerap damage lebih dulu
+    if (target.isPlayer && target.shield > 0 && now < target.shieldUntil) {
+      const absorbed = Math.min(target.shield, remaining);
+      target.shield -= absorbed;
+      remaining -= absorbed;
+      if (target.shield <= 0) {
+        target.shield = 0;
+        target.shieldUntil = 0;
+      }
+      this.ui.flashDamage();
+      this.audio.hurt();
+      this._buzz(22);
+      this._showAttackerArrow(target, attacker);
+      if (remaining <= 0) {
+        this.ui.setBuffs(Math.max(0, target.overdriveUntil - now) || null, 0);
+        return { killed: false, absorbed: true };
+      }
+      this.ui.setBuffs(now < target.overdriveUntil ? target.overdriveUntil - now : null, target.shield);
+    }
+
+    target.hp = Math.max(0, target.hp - remaining);
     if (attacker && attacker !== target) target.recentAttackers.set(attacker, now);
 
     if (target.isPlayer) {
       this.ui.setHealth(target.hp, CONFIG.maxHealth);
       this.ui.flashDamage();
       this.audio.hurt();
-      this._buzz(35);
-      if (attacker) {
-        const dx = attacker.pos.x - target.pos.x;
-        const dz = attacker.pos.z - target.pos.z;
-        const yaw = target.yawView;
-        const fx = -Math.sin(yaw);
-        const fz = -Math.cos(yaw);
-        const rx = Math.cos(yaw);
-        const rz = -Math.sin(yaw);
-        const forward = dx * fx + dz * fz;
-        const right = dx * rx + dz * rz;
-        this.ui.showDamageFrom(Math.atan2(right, forward));
-      }
+      this._buzz(34);
+      this._showAttackerArrow(target, attacker);
     } else {
       target.updateHealthBar();
       if (attacker && target.ai) {
@@ -817,71 +894,98 @@ export class Game {
     return { killed: false };
   }
 
+  _showAttackerArrow(target, attacker) {
+    if (!attacker) return;
+    const dx = attacker.pos.x - target.pos.x;
+    const dz = attacker.pos.z - target.pos.z;
+    const yaw = target.yawView;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const forward = dx * fx + dz * fz;
+    const right = dx * rx + dz * rz;
+    this.ui.showDamageFrom(Math.atan2(right, forward));
+  }
+
   _killEntity(victim, attacker, headshot, now) {
     victim.alive = false;
     victim.hp = 0;
     victim.deaths++;
+
     if (victim.isPlayer) {
       this.input.firing = false;
-      victim.reloading = false;
-      this.viewmodel.setReloading(null);
-      this.viewmodel.setVisible(false);
-      this.ui.showReload(null);
+      this.combo = 0;
+      this.comboUntil = 0;
+      this.ui.setCombo(0, 0);
+      this.ui.setBuffs(null, 0);
       this.ui.setSpawnProtect(null);
-      this.ui.setHealth(0);
+      this.ui.setDashCooldown(0);
+      this.viewmodel.setOverdrive(false);
+      this._overdriveOn = false;
+      this.viewmodel.setVisible(false);
+      this.ui.showDeath(CONFIG.respawnTime);
       this.audio.death();
-      this._buzz([55, 40, 90]);
+      this._buzz([50, 40, 80]);
       this.lastRespawnShown = Math.ceil(CONFIG.respawnTime);
       victim.respawnAt = now + CONFIG.respawnTime;
-      this.ui.showDeath(CONFIG.respawnTime);
+      this._setFov(72);
     } else {
       victim.robot.play('Death', { loop: false, clamp: true, fade: 0.1, force: true });
       if (victim.hpSprite) victim.hpSprite.visible = false;
-      victim.respawnAt = now + CONFIG.respawnTime;
+      victim.respawnAt = now + CONFIG.botRespawnTime;
       if (victim.ai) {
         victim.ai.target = null;
         victim.ai.hasLOS = false;
         victim.ai.path = [];
       }
-      // sedikit terdorong ke arah jatuh
-      void _tmp;
     }
 
-    // skor & assist
     if (attacker && attacker !== victim) {
       attacker.kills++;
-      if (attacker.team === TEAM_BLUE) this.blueScore++;
-      else this.redScore++;
-      this.ui.setScore(this.blueScore, this.redScore);
+      if (attacker.isPlayer) {
+        const scoreCfg = CONFIG.score;
+        const continuing = now <= this.comboUntil;
+        this.combo = continuing ? Math.min(scoreCfg.maxCombo, this.combo + 1) : 1;
+        this.comboUntil = now + scoreCfg.comboWindow;
+        this.bestCombo = Math.max(this.bestCombo, this.combo);
 
-      for (const [atk] of victim.recentAttackers) {
-        if (atk && atk !== attacker && atk !== victim && atk.team !== victim.team) {
-          atk.assists++;
-        }
+        const base = scoreCfg.kill + (headshot ? scoreCfg.headshotBonus : 0);
+        const gained = base * this.combo;
+        this.score += gained;
+        this.ui.setScore(this.score);
+        this.ui.setKDA(attacker.kills, attacker.deaths);
+
+        const multi = (now - this.lastKillAt) <= scoreCfg.multiKillWindow;
+        this.lastKillAt = now;
+
+        this.audio.kill();
+        if (this.combo >= 2) this.audio.combo(this.combo);
+        this._buzz(this.combo >= 2 ? [20, 14, 26, 14, 34] : [18, 14, 30]);
+
+        let text = headshot ? 'HEADSHOT' : 'KILL';
+        let kind = headshot ? 'head' : 'kill';
+        if (multi && this.combo >= 3) { text = 'RAMPAGE!'; kind = 'combo'; }
+        else if (multi) { text = 'DOUBLE KILL'; kind = 'combo'; }
+        const sub = `+${gained}${this.combo >= 2 ? '  ×' + this.combo : ''}`;
+        this.ui.showHitmarker(headshot ? 'head' : 'kill');
+        this.ui.showPopup(text, kind, sub);
       }
     }
     victim.recentAttackers.clear();
-    this._updateKdaUI();
 
+    this.ui.setKDA(this.player.kills, this.player.deaths);
     this.ui.addKillfeed(attacker || null, victim, {
       headshot,
       me: victim.isPlayer || (attacker && attacker.isPlayer),
     });
-
-    if (this.blueScore >= CONFIG.killTarget || this.redScore >= CONFIG.killTarget) {
-      this.endMatch('kills');
-    }
-  }
-
-  _updateKdaUI() {
-    const p = this.player;
-    this.ui.setKDA(p.kills, p.deaths, p.assists);
   }
 
   // -------------------------------------------------------------------------
-  // Pickups
+  // Power-up pickups
   // -------------------------------------------------------------------------
   _updatePickups(dt, now) {
+    const pcfg = CONFIG.powerups;
     for (const p of this.pickups) {
       if (!p.active) {
         if (now >= p.respawnAt) {
@@ -890,28 +994,66 @@ export class Game {
         }
         continue;
       }
-      p.angle += dt * 1.3;
+      p.angle += dt * 1.5;
       p.mesh.rotation.y = p.angle;
       p.mesh.position.y = p.baseY + Math.sin(p.angle * 2) * 0.14;
 
-      for (const e of this.entities) {
-        if (!e.alive || e.hp >= CONFIG.maxHealth) continue;
-        const dx = e.pos.x - p.x;
-        const dz = e.pos.z - p.z;
-        if (dx * dx + dz * dz > 1.7 * 1.7) continue;
-        e.hp = Math.min(CONFIG.maxHealth, e.hp + CONFIG.pickupHeal);
-        if (e.isPlayer) {
-          this.ui.setHealth(e.hp, CONFIG.maxHealth);
-          this.ui.showPopup(`+${CONFIG.pickupHeal} HP`, 'heal');
-          this.audio.pickup();
-          this._buzz(22);
-        } else {
-          e.updateHealthBar();
+      // pemain bisa mengambil semua jenis power-up
+      const pl = this.player;
+      if (pl.alive) {
+        const dx = pl.pos.x - p.x;
+        const dz = pl.pos.z - p.z;
+        if (dx * dx + dz * dz <= 1.7 * 1.7) {
+          let taken = false;
+          if (p.type === 'medkit') {
+            if (pl.hp < CONFIG.maxHealth) {
+              pl.hp = Math.min(CONFIG.maxHealth, pl.hp + pcfg.medkit.heal);
+              this.ui.setHealth(pl.hp);
+              this.ui.showPopup(`+${pcfg.medkit.heal} HP`, 'heal');
+              this.audio.pickup();
+              this._buzz(20);
+              taken = true;
+            }
+          } else if (p.type === 'overdrive') {
+            pl.overdriveUntil = now + pcfg.overdrive.duration;
+            this.viewmodel.setOverdrive(true);
+            this._overdriveOn = true;
+            this.ui.showPopup('OVERDRIVE!', 'head');
+            this.audio.overdrive();
+            this._buzz([15, 15, 30]);
+            taken = true;
+          } else if (p.type === 'shield') {
+            pl.shield = pcfg.shield.amount;
+            pl.shieldUntil = now + pcfg.shield.duration;
+            this.ui.showPopup('SHIELD +50', 'power');
+            this.audio.shieldUp();
+            this._buzz(20);
+            taken = true;
+          }
+          if (taken) {
+            p.active = false;
+            p.mesh.visible = false;
+            p.respawnAt = now + (pcfg[p.type]?.respawn || 12);
+            continue;
+          }
         }
-        p.active = false;
-        p.mesh.visible = false;
-        p.respawnAt = now + CONFIG.pickupRespawn;
-        break;
+      }
+
+      // bot hanya mengambil medkit saat HP rendah
+      if (p.type === 'medkit') {
+        for (const e of this.entities) {
+          if (e.isPlayer || !e.alive || e.hp >= CONFIG.maxHealth || e.hp > 70) continue;
+          const dx = e.pos.x - p.x;
+          const dz = e.pos.z - p.z;
+          if (dx * dx + dz * dz <= 1.7 * 1.7) {
+            e.hp = Math.min(CONFIG.maxHealth, e.hp + pcfg.medkit.heal);
+            e.updateHealthBar();
+            p.active = false;
+            p.mesh.visible = false;
+            p.respawnAt = now + pcfg.medkit.respawn;
+            break;
+          }
+        }
       }
     }
   }
@@ -919,65 +1061,55 @@ export class Game {
   // -------------------------------------------------------------------------
   // Akhir match
   // -------------------------------------------------------------------------
-  endMatch(reason) {
+  endMatch() {
     if (this.state === 'ended') return;
-    const now = this.now;
     this.state = 'ended';
     this.input.setEnabled(false);
     this.input.exitPointerLock();
     this.input.firing = false;
     this.viewmodel.setVisible(false);
     this.ui.setSpawnProtect(null);
-    this.ui.showReload(null);
     this.ui.hideCountdown();
     this.ui.hideDeath();
+    this.ui.setFpsMeter(null);
     this.effects.clear();
 
-    const blue = this.blueScore;
-    const red = this.redScore;
-    const result = blue > red ? 'win' : (blue < red ? 'lose' : 'draw');
-    const rows = this.entities.map((e) => ({
-      name: e.name,
-      team: e.team,
-      isPlayer: e.isPlayer,
-      kills: e.kills,
-      deaths: e.deaths,
-      assists: e.assists,
-      score: e.scoreValue,
-    })).sort((a, b) => b.score - a.score || b.kills - a.kills);
-
+    const scoreCfg = CONFIG.score;
+    let rank = 'D';
+    for (const r of scoreCfg.ranks) {
+      if (this.score >= r.min) { rank = r.rank; break; }
+    }
+    const accuracy = this.shotsFired > 0 ? Math.min(100, Math.round((this.shotsHit / this.shotsFired) * 100)) : 0;
     const timeUsed = CONFIG.matchDuration - Math.max(0, this.matchTimer);
-    const reasonText = reason === 'kills' ? 'TARGET KILL TERCAPAI' : 'WAKTU HABIS';
-    const p = this.player;
 
-    storage.saveLastMatch({
-      result,
-      blueScore: blue,
-      redScore: red,
-      kills: p.kills,
-      deaths: p.deaths,
-      assists: p.assists,
+    const { stats, isNewBest } = storage.saveLastMatch({
+      score: this.score,
+      rank,
+      kills: this.player.kills,
+      deaths: this.player.deaths,
+      bestCombo: this.bestCombo,
+      accuracy,
       date: Date.now(),
     });
-    this.ui.updateLastMatch(storage.loadStats());
+    this.ui.updateBestStats(stats);
 
     this.ui.setState('ended');
     this.ui.setScreen('results');
     this.ui.showResults({
-      result,
-      reason: reasonText,
-      blueScore: blue,
-      redScore: red,
-      rows,
-      player: { kills: p.kills, deaths: p.deaths, assists: p.assists },
+      rank,
+      score: this.score,
+      isNewBest,
+      kills: this.player.kills,
+      deaths: this.player.deaths,
+      bestCombo: this.bestCombo,
+      accuracy,
       timeText: formatTime(timeUsed),
+      bestScore: stats.bestScore || this.score,
     });
 
-    if (result === 'win') this.audio.victory();
-    else if (result === 'lose') this.audio.defeat();
+    if (isNewBest && this.score > 0) this.audio.newBest();
+    else if (this.score > 0) this.audio.victory();
     else this.audio.ui();
-
-    void now;
   }
 
   // -------------------------------------------------------------------------
@@ -985,38 +1117,40 @@ export class Game {
   // -------------------------------------------------------------------------
   onSettingsChanged() {
     this._applyRendererSize();
+    if (!(this.settings.showFps || this.debugFps)) this.ui.setFpsMeter(null);
   }
 
   _qualityCap() {
     const dpr = window.devicePixelRatio || 1;
     const q = this.settings.quality || 'auto';
-    if (q === 'high') return Math.min(dpr, 2);
-    if (q === 'low') return Math.min(dpr, 1) * 0.8;
-    return Math.min(dpr, 1.25);
+    if (q === 'high') return Math.min(dpr, 1.75);
+    if (q === 'low') return Math.min(dpr, 1) * 0.75;
+    return Math.min(dpr, 1.0) * this.pixelScale;
   }
 
   _applyRendererSize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const cap = this._qualityCap();
-    const scale = (this.settings.quality === 'auto') ? this.pixelScale : 1;
-    this.renderer.setPixelRatio(Math.max(0.6, cap * scale));
+    const ratio = Math.max(0.55, this._qualityCap());
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
   }
 
   resize() {
-    this.isUpdatingSize = true;
     this._applyRendererSize();
-    this.isUpdatingSize = false;
   }
 
   _trackPerformance(rawDt, ms) {
-    if (this.state !== 'playing') { this.perfTime = 0; this.perfFrames = 0; return; }
+    if (this.state !== 'playing') {
+      this.perfTime = 0;
+      this.perfFrames = 0;
+      return;
+    }
     this.perfTime += rawDt;
     this.perfFrames++;
-    if (this.perfTime < 1.0) return;
+    if (this.perfTime < 0.8) return;
     const fps = this.perfFrames / this.perfTime;
     this.perfTime = 0;
     this.perfFrames = 0;
@@ -1024,13 +1158,13 @@ export class Game {
     if (this.settings.quality !== 'auto') return;
     if (ms < this.perfCooldown) return;
 
-    if (fps < 42 && this.pixelScale > 0.62) {
-      this.pixelScale = Math.max(0.62, this.pixelScale - 0.12);
-      this.perfCooldown = ms + 1500;
+    if (fps < 46 && this.pixelScale > 0.58) {
+      this.pixelScale = Math.max(0.58, this.pixelScale - 0.14);
+      this.perfCooldown = ms + 1100;
       this._applyRendererSize();
     } else if (fps > 57 && this.pixelScale < 1) {
-      this.pixelScale = Math.min(1, this.pixelScale + 0.06);
-      this.perfCooldown = ms + 3000;
+      this.pixelScale = Math.min(1, this.pixelScale + 0.05);
+      this.perfCooldown = ms + 2600;
       this._applyRendererSize();
     }
   }

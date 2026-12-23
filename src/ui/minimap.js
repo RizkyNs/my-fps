@@ -1,9 +1,12 @@
-import { MAP } from '../game/mapData.js';
-import { TEAM_BLUE } from '../core/config.js';
+// ============================================================================
+// Minimap: layer statis (tembok neon) + titik dinamis (dipanggil 10 Hz).
+// ============================================================================
 
-// ============================================================================
-// Minimap: layer statis (tembok) dirender sekali, titik dinamis 10×/detik.
-// ============================================================================
+const PICKUP_COLORS = {
+  medkit: '#4ade80',
+  overdrive: '#fde047',
+  shield: '#22d3ee',
+};
 
 export class Minimap {
   constructor(canvas, world) {
@@ -24,51 +27,48 @@ export class Minimap {
     for (const p of pickups) {
       if (!p.active) continue;
       const pt = this.world.minimapPoint(p.x, p.z);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(pt.x - 4, pt.y - 4, 8, 8);
+      const color = PICKUP_COLORS[p.type] || '#4ade80';
+      ctx.fillStyle = color;
+      ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+      ctx.strokeStyle = 'rgba(8, 4, 22, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pt.x - 3, pt.y - 3, 6, 6);
     }
 
-    // entities
+    // bot (semua musuh — magenta)
     for (const e of entities) {
-      if (!e.alive) continue;
-      if (e.isPlayer) continue;
+      if (e.isPlayer || !e.alive) continue;
       const pt = this.world.minimapPoint(e.pos.x, e.pos.z);
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
-      ctx.fillStyle = e.team === TEAM_BLUE ? '#38bdf8' : '#fb7185';
+      ctx.arc(pt.x, pt.y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff4fa3';
       ctx.fill();
       ctx.lineWidth = 1.2;
-      ctx.strokeStyle = 'rgba(4, 8, 17, 0.85)';
+      ctx.strokeStyle = 'rgba(8, 4, 22, 0.9)';
       ctx.stroke();
     }
 
     // pemain (panah arah hadap)
     if (player) {
       const pt = this.world.minimapPoint(player.pos.x, player.pos.z);
-      const fx = -Math.sin(player.yawView ?? player.yaw ?? 0);
-      const fz = -Math.cos(player.yawView ?? player.yaw ?? 0);
+      const fx = -Math.sin(player.yawView ?? 0);
+      const fz = -Math.cos(player.yawView ?? 0);
       const ang = Math.atan2(fx, -fz);
       ctx.save();
       ctx.translate(pt.x, pt.y);
       ctx.rotate(ang);
       ctx.beginPath();
-      ctx.moveTo(0, -7);
-      ctx.lineTo(5, 5);
-      ctx.lineTo(0, 2.5);
-      ctx.lineTo(-5, 5);
+      ctx.moveTo(0, -8);
+      ctx.lineTo(5.5, 5.5);
+      ctx.lineTo(0, 2.6);
+      ctx.lineTo(-5.5, 5.5);
       ctx.closePath();
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#fdf4ff';
       ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#22d3ee';
       ctx.stroke();
       ctx.restore();
     }
-
-    // label arah atas: base merah di utara, biru di selatan (tidak perlu teks)
-    void MAP;
   }
 }

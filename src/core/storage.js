@@ -30,12 +30,22 @@ export const storage = {
     const saved = safeRead(STORAGE_KEYS.stats, {});
     return saved && typeof saved === 'object' ? saved : {};
   },
+  /** Simpan hasil match; kembalikan { stats, isNewBest }. */
   saveLastMatch(match) {
     const stats = this.loadStats();
+    const prevBest = stats.bestScore || 0;
+    const isNewBest = match.score > prevBest;
     stats.lastMatch = match;
-    if (typeof match.kills === 'number') {
-      stats.bestKills = Math.max(stats.bestKills || 0, match.kills);
+    if (isNewBest) {
+      stats.bestScore = match.score;
+      stats.bestRank = match.rank;
+      stats.bestCombo = match.bestCombo;
+      stats.bestKills = match.kills;
     }
+    stats.bestCombo = Math.max(stats.bestCombo || 0, match.bestCombo || 0);
+    stats.bestKills = Math.max(stats.bestKills || 0, match.kills || 0);
+    stats.plays = (stats.plays || 0) + 1;
     safeWrite(STORAGE_KEYS.stats, stats);
+    return { stats, isNewBest };
   },
 };

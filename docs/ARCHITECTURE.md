@@ -1,29 +1,31 @@
-# ARCHITECTURE — MY FPS v2.0
+# ARCHITECTURE — MY FPS ARCADE v3.0
 
 ## 1. Gambaran Besar
 
-Repo lama hanya berisi satu `index.html` (~1.500 baris) dengan semua hal bercampur dan Three.js dari CDN. v2.0 memecahnya menjadi modul ES yang di-bundle **Vite** dengan **Three.js dari npm** (tanpa CDN, tanpa file `three.min.js` terpisah).
+Aplikasi statis Vite + Three.js yang seluruhnya modular di `src/`. Tidak ada backend; state persisten memakai `localStorage`.
 
 ```
-index.html (shell DOM)
-   │  styles.css + @fontsource/rajdhani
+index.html (shell DOM: menu, HUD, modal, layout editor, touch controls)
+   │  styles.css + font Rajdhani & Press Start 2P
    ▼
-src/main.js  ── bootstrap ──────────────────────────────────────────────
-   │  - buat WebGLRenderer, Scene, Camera
-   │  - World (arena) + NavGrid + Effects + Viewmodel
-   │  - UI (layar/HUD) + Input + AudioManager + storage settings
+src/main.js  ── bootstrap ───────────────────────────────────────────────
+   │  - WebGLRenderer (antialias hanya untuk kualitas "high")
+   │  - Scene, Camera (fov 72), World, NavGrid, Effects, Viewmodel
+   │  - UI, Input, LayoutEditor, AudioManager, storage settings
    │  - loadRobotAsset('/models/robot.glb')
-   │  - new Game(...) → game.start() → game.toMenu()
+   │  - applyLayout(getLayout()) + resize/orientation/visibility listener
+   │  - new Game(...) → start() → toMenu()
    ▼
-src/game/Game.js  ── state machine + loop + simulasi ──────────────────
-   ├─ Combatant[] (player + 7 bot)       ── src/game/combatant.js
-   ├─ pickups[]                           ── dibuat dari MAP.pickups
-   ├─ updatePlayer()  ── Input, World collision, Viewmodel, UI
-   ├─ updateBotAI()   ── src/ai/ai.js ── NavGrid (A*), World LOS
-   ├─ resolveShot()   ── World.raycastWalls + raySphere + applyDamage
-   ├─ updatePickups()
-   ├─ endMatch()      ── UI results + storage stats
-   └─ _trackPerformance() ── adaptasi pixelRatio (mode Auto)
+src/game/Game.js ── state machine + loop + simulasi ────────────────────
+   ├─ Combatant[] (player ffaId 0 + 5 bot ffaId 1..5)
+   ├─ pickups[] (medkit / overdrive / shield)
+   ├─ _updatePlayer()  → look, dash, gerak, lompat, regen, shield, tembak
+   ├─ _updateBotAI()   → src/ai/ai.js → NavGrid A*, World LOS
+   ├─ resolveShot()    → World.raycastWalls + raySphere + _applyDamage
+   ├─ _killEntity()    → skor, combo, popup, killfeed, respawn
+   ├─ _updatePickups() → efek power-up
+   ├─ endMatch()       → rank, simpan rekor, layar hasil
+   └─ _trackPerformance()/_raf() → render + kualitas adaptif + FPS
 ```
 
 ## 2. Tanggung Jawab Modul
@@ -31,93 +33,83 @@ src/game/Game.js  ── state machine + loop + simulasi ───────�
 ### `src/core/`
 | File | Isi |
 | --- | --- |
-| `config.js` | Semua konstanta gameplay: `CONFIG`, `DIFFICULTY`, `BOT_NAMES`, `DEFAULT_SETTINGS`, `STORAGE_KEYS`. |
-| `storage.js` | Baca/tulis `localStorage` dengan fallback aman (`myfps:settings:v2`, `myfps:stats:v2`). |
-| `audio.js` | `AudioManager`: Web Audio, master gain, noise buffer sekali, semua SFX prosedural (`shoot`, `hit`, `kill`, `hurt`, `pickup`, `jump`, `reload`, `empty`, `countdown`, `go`, `victory`, `defeat`, `ui`). Menghormati mute/volume. |
-| `fullscreen.js` | `enterFullscreen()`, `exitFullscreen()`, `toggleFullscreen()`, `isFullscreen()`. Request fullscreen + `screen.orientation.lock('landscape')` dengan try/catch. |
-| `input.js` | `Input`: keyboard, mouse pointer-lock, pointer events sentuh (joystick, drag aim, tombol FIRE/LOMPAT/RELOAD). Mendeteksi perangkat sentuh via `matchMedia('(pointer: coarse)')`. Mengakumulasi `lookDX/DY` yang dikonsumsi Game tiap frame. |
+| `config.js` | `CONFIG` (mode Skor Attack, weapon, player+dash, bot, score/combo/rank, powerups, difficulty), `BOT_NAMES`, `STORAGE_KEYS`, `DEFAULT_SETTINGS`. |
+| `storage.js` | Baca/tulis aman `localStorage`: settings (`myfps:settings:v3`), stats & rekor (`myfps:stats:v3`), `saveLastMatch()` mengembalikan `{ stats, isNewBest }`. |
+| `controlsLayout.js` | Layout default kontrol (`x,y` 0..1, `scale` 0.7–1.45), `normalizeLayout`, `loadLayout`, `saveLayoutToStorage`, `resetLayout`, `applyLayout` (set posisi/ukuran/font inline), `controlPixelSize`, `layoutToJSON`, `parseLayoutJSON`, `downloadLayoutFile`. |
+| `audio.js` | `AudioManager` Web Audio: SFX prosedural (shoot, hit, kill, hurt, pickup, jump, dash, overdrive, shieldUp, combo, newBest, death, victory, defeat, countdown, go, ui, empty, reload). Master gain mengikuti volume/mute. |
+| `fullscreen.js` | `enterFullscreen`, `exitFullscreen`, `toggleFullscreen`, `isFullscreen`; request fullscreen + `screen.orientation.lock('landscape')` dengan try/catch. |
+| `input.js` | `Input`: keyboard/mouse pointer-lock (termasuk `Shift` dash), pointer events sentuh: joystick (cache rect saat pointerdown), drag look zone, FIRE (hold + drag aim), DASH, LOMPAT. Menyediakan `consumeLook/Jump/Dash`, `getMoveAxes`. |
 
 ### `src/game/`
 | File | Isi |
 | --- | --- |
-| `Game.js` | Orkestrator: state (`menu`, `countdown`, `playing`, `paused`, `ended`), render loop (`requestAnimationFrame`), timer & skor, spawn/respawn, AI context, hitscan (`resolveShot`, `_applyDamage`, `_killEntity`), pickup, hasil match, resize, kualitas adaptif. |
-| `combatant.js` | Data satu petarung: posisi kaki (`pos`), HP, K/D/A, ammo/reload, spawn protection, model robot + health bar sprite, `resetForMatch()`. |
-| `models.js` | `loadRobotAsset()` via `GLTFLoader`, normalisasi skala/bbox, `createRobotInstance()` via `SkeletonUtils.clone`, pewarnaan material per tim, `AnimationMixer` + helper `play()`. |
-| `mapData.js` | Data murni: `MAP` (halfW/halfD, bounds, walls, pickups, spawns, basePads), `WALL_STYLE`, `wallColor`, `wallTopColor`. |
-| `world.js` | `World`: lampu, lantai bertekstur canvas, base pad, tembok ter-merge, daftar collider AABB, `isBlocked(x,z,r)`, `raycastWalls()`, `buildMinimapBase()`, `minimapPoint()`. |
-| `effects.js` | `Effects`: pool 24 tracer (`THREE.Line`) & 22 impact (`Mesh`), tanpa alokasi per tembakan; `spawnTracer`, `spawnImpact`, `update`, `clear`. |
-| `viewmodel.js` | `Viewmodel`: senjata prosedural di kamera; `fire()`, `setReloading(progress)`, `setVisible()`, `update(dt, state)` untuk recoil, flash, sway, bob, animasi reload. |
+| `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer 90 dtk, Skor Attack (score, combo, multi-kill, rank, akurasi), power-up, dash/FOV kick, regen, shield, FFA respawn, hitscan terpadu, hasil, kualitas adaptif, FPS meter. |
+| `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, model GLB + health bar sprite (tampil saat terluka). |
+| `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, material clone per tim, mixer + `play()`), palet bot magenta/violet. |
+| `mapData.js` | Data murni `MAP`: bounds 68×48, 19 tembok, 8 pickup bertipe, 10 spawn FFA; `WALL_STYLE` neon. |
+| `world.js` | Lampu, lantai tekstur canvas neon grid, tembok ter-merge per jenis (body Lambert + cap basic neon), collider AABB, `isBlocked`, `raycastWalls` (slab math), `buildMinimapBase`, `minimapPoint`. |
+| `effects.js` | Pool 24 tracer (`Line`) & 22 impact (`Mesh`), tanpa alokasi per tembakan. |
+| `viewmodel.js` | Senjata prosedural di kamera: `fire()`, `setOverdrive()`, `update(dt, {lookDX,lookDY,moving,grounded})` untuk recoil/flash/sway/bob. |
 
 ### `src/ai/`
 | File | Isi |
 | --- | --- |
-| `navigation.js` | `NavGrid` 2×2 unit (50×36), `blocked` bitmap, `nearestFree`, `lineFree`, `randomFreePoint`, `findPath()` A* 8 arah dengan MinHeap, buffer `_seen/_closedStamp/_g/_came` dipakai ulang, dan path smoothing. |
-| `ai.js` | `createBotState`, `resetBotState`, `alertBot`, `updateBotAI`: persepsi FOV+LOS, state PATROL/SEARCH/COMBAT/HEAL, strafe & jaga jarak, lompat dodge, menembak dengan spread, deteksi stuck, gravitasi. |
+| `navigation.js` | `NavGrid` sel 2 unit (34×24), bitmap blocked, A* 8 arah + MinHeap + buffer reuse + path smoothing. |
+| `ai.js` | `updateBotAI`: persepsi FOV+LOS (abaikan target kebal), state PATROL/SEARCH/COMBAT/HEAL, strafe & spacing, dodge jump, menembak dengan spread/damage kesulitan, cari **medkit** saja, deteksi stuck. Faksi memakai `ffaId`. |
 
 ### `src/ui/`
 | File | Isi |
 | --- | --- |
-| `ui.js` | Semua manipulasi DOM: layar loading/menu/pause/results, modal howto/settings, tombol util (jeda/mute/fullscreen), sinkronisasi settings, HUD (health, ammo, skor, timer, KDA, spawn protect, reload, hitmarker, popup, killfeed, damage arrow, death overlay), hasil match. Cache `_c` mencegah penulisan DOM berulang. |
-| `minimap.js` | `Minimap`: menyimpan canvas statis hasil `world.buildMinimapBase()` lalu menggambar pickup, entitas, dan panah pemain; dipanggil 10 Hz. |
-
-### `src/main.js`
-- Impor font & CSS.
-- Membuat renderer (`antialias` sesuai kualitas awal, `powerPreference: 'high-performance'`), scene, kamera (order rotasi `YXZ`), world, nav, effects, viewmodel.
-- Membuat `UI` dengan handler (`onPlay` memanggil `enterFullscreen()` sinkron lalu `game.startMatch()`), lalu `Input` dengan callback `onPointerLockLost`.
-- Loading GLB dengan progress bar; bila gagal menampilkan pesan error.
-- Listener `resize`, `orientationchange`, `visibilitychange`; class `is-touch` (dari Input) & `is-portrait` di `<body>`; auto-pause bila HP diputar ke portrait saat main.
-- Debug hook `window.__MYFPS` untuk smoke test.
+| `ui.js` | Semua DOM UI: loading, menu, best stats, modal howto/settings, util bar, HUD (skor, timer, combo pill, HP, buff, killfeed, spawn protect, dash cooldown, hitmarker, popup + sub skor, damage arrows, death overlay), hasil (rank, skor, NEW BEST, statistik), FPS meter, toast. Cache `_c` mencegah tulis DOM berulang. |
+| `minimap.js` | Layer statis + titik pickup berwarna, bot magenta, panah pemain; dipanggil 10 Hz. |
+| `layoutEditor.js` | Mode `body.layout-editing`: kontrol asli bisa di-drag (pointer capture), pilih kontrol, atur skala via slider/−+, clamp terhadap toolbar/hint/bar bawah, reset, unduh template, upload template + validasi, simpan. |
 
 ## 3. State Machine
 
-| State | `#app[data-state]` | HUD | Touch controls | Pointer lock | Update loop |
+| State | `#app[data-state]` | HUD | Touch controls | Pointer lock | Loop |
 | --- | --- | --- | --- | --- | --- |
-| Loading | `loading` | tidak | tidak | - | belum mulai |
-| Menu | `menu` | tidak | tidak | - | kamera orbit + bot idle |
-| Countdown | `countdown` | ya | tidak | diminta | countdown 3→1, mixer idle |
-| Playing | `playing` | ya | ya (touch) | aktif (desktop) | simulasi penuh |
-| Paused | `paused` | ya (blur) | tidak | lepas | dibekukan |
-| Ended | `ended` | tidak | tidak | lepas | dibekukan, modal hasil |
+| `loading` | `loading` | tidak | tidak | - | belum mulai |
+| `menu` | `menu` | tidak | tidak | - | kamera orbit + bot/pickup idle |
+| `countdown` | `countdown` | ya | tidak | diminta | mixer idle + angka 3-2-1 |
+| `playing` | `playing` | ya | ya (touch) | aktif (desktop) | simulasi penuh |
+| `paused` | `paused` | ya (di belakang modal) | tidak | lepas | dibekukan |
+| `ended` | `ended` | tidak | tidak | lepas | beku + modal hasil |
 
-Transisi penting:
-- `startMatch()` dipanggil dari klik `MAIN` / `MAIN LAGI` → meminta fullscreen (hanya dari `MAIN` di `main.js`), reset semua entity/pickup/efek/HUD, spawn awal, masuk `countdown`.
-- `beginPlaying()` → beri spawn protection 2,5 dtk, aktifkan input, `MULAI!`.
-- `pauseGame()` dari tombol jeda, `Esc` (pointer lock hilang), pindah tab, atau rotasi portrait.
-- `endMatch(reason)` → hitung hasil, simpan statistik, tampilkan results; tidak pernah reload halaman.
+`body.layout-editing` menampilkan `#touch-controls` di atas backdrop & menampilkan `#screen-layout` (editor) di perangkat apa pun; `util-bar` & rotate overlay disembunyikan.
 
-## 4. Simulasi per Frame (`playing`)
+## 4. Alur Frame `playing`
 
-1. Kurangi `matchTimer`; update teks timer hanya bila detik berubah; cek waktu habis.
+1. Timer berkurang; teks timer berubah tiap detik; `<= 0` → `endMatch()`.
 2. `_updatePlayer`:
-   - konsumsi `lookDX/DY` → `yawView/pitchView` (skala 0,0042 touch / 0,0021 mouse × sensitivitas);
-   - reload (progress → HUD + viewmodel);
-   - bila mati: hitung mundur respawn;
-   - gerak: vektor maju/samping dari yaw, velocity smoothing `1 − e^(−11·dt)`, collision sumbu-X lalu sumbu-Z (`world.isBlocked`);
-   - lompat & gravitasi; posisi kamera = kaki + `eyeHeight`, rotasi = pitch (+ camKick), yaw;
-   - firing: cek fireRate, panggil `_shootPlayer` → spread, viewmodel.fire, audio, recoil, `resolveShot`, auto-reload saat ammo 0.
-3. Loop bot: bila mati → update mixer Death & cek respawn; bila hidup → catat posisi, `updateBotAI`, sinkronkan posisi/rotasi/animation (Jump/Running/Idle), mixer update.
-4. Pickup: animasi, cek overlap (radius 1,7) untuk entity hidup dengan HP < max → heal +35, respawn 12 dtk.
-5. Efek update; viewmodel update (sway/bob/recoil/reload); minimap 10 Hz.
-6. Render + `_trackPerformance` (adaptasi pixelRatio di mode Auto).
+   - konsumsi look (skala 0,0058 touch / 0,0021 mouse × sensitivitas) → yaw/pitch;
+   - jika mati: hitung mundur respawn; kembali.
+   - regen HP; expiry shield/overdrive (ubah warna aksen viewmodel);
+   - dash: konsumsi `dashQueued` → set `dashUntil/dashReadyAt/dashDir`; selama dash velocity = dashSpeed×dir, selain itu smoothing `1 − e^(−22·dt)`;
+   - collision per sumbu (`world.isBlocked`), lompat & gravitasi, kamera + FOV kick;
+   - firing (tanpa reload): interval `fireRate / (overdrive ? 1.75 : 1)` → `_shootPlayer`;
+   - update HUD: spawn protect, dash cooldown, buff, combo expiry + progress.
+3. Loop bot: mati → mixer Death + cek respawn; hidup → `updateBotAI`, sinkron posisi/rotasi, animasi Jump/Running/Idle, mixer.
+4. `_updatePickups`: animasi bob; pemain mengambil medkit/overdrive/shield; bot hanya medkit saat HP ≤ 70; respawn timer.
+5. `effects.update`, `viewmodel.update`, minimap 10 Hz, FPS meter 2 Hz (bila aktif).
+6. `renderer.render` + `_trackPerformance` (Auto: pixelScale adaptif).
 
-## 5. Data & Collision
+## 5. Combat & Skor
 
-- **Collider**: array AABB `{minX,maxX,minZ,maxZ,h,kind}` dibangun dari `MAP.walls` (termasuk tutup tipis 0,09).
-- **Movement collision**: 2D (`isBlocked`) — bounds arena + AABB diperluas radius entity; gerak per sumbu agar bisa meluncur di tembok.
-- **Ray-AABB** (`raycastWalls`): slab intersection di 3 sumbu dengan tinggi tembok; dipakai untuk hitscan, LOS bot, dan impact.
-- **Hitbox entity**: dua bola (badan & kepala) relatif terhadap `pos.y` (kaki). Tidak bergantung pada mesh GLB sehingga konsisten dan murah.
-- **Navigasi**: sel 2 unit diblokir bila `world.isBlocked(center, botRadius + 0,18)`; A* diagonal tidak boleh memotong sudut.
+- **Hitscan terpadu** (`resolveShot`): semua entity dengan `ffaId` berbeda diuji bola badan (y 1,15 r 0,82) & kepala (y 2,25 r 0,44) terhadap ray; target terdekat sebelum tembok menang; kepala → damage ×2. Origin pemain = mata kamera; arah = yaw/pitch + spread (0,0018 dasar + 0,008 bergerak + 0,022 udara).
+- **Shield pemain** menyerap damage sebelum HP; sisa damage masuk ke HP.
+- **Kematian** (`_killEntity`): bila pembunuh adalah pemain → combo naik/turun, skor `(100 + 50 headshot) × combo`, popup (`KILL`/`HEADSHOT`/`DOUBLE KILL`/`RAMPAGE!`) + sub `+nilai ×combo`; killfeed; korban bot main Death + respawn 2 dtk; korban pemain → overlay TEWAS + respawn 1,6 dtk & combo reset.
+- **Akhir match**: rank dari ambang `CONFIG.score.ranks`, simpan `{score, rank, kills, deaths, bestCombo, accuracy, date}` lewat storage; `NEW BEST` jika melebihi rekor.
 
-## 6. Penyimpanan (`localStorage`)
+## 6. Layout & Template
 
-- `myfps:settings:v2`: `{ sensitivity, volume, muted, quality, difficulty, haptics }`.
-- `myfps:stats:v2`: `{ lastMatch: { result, blueScore, redScore, kills, deaths, assists, date }, bestKills }`.
-
-Semua akses dibungkus try/catch agar tetap jalan di mode privat.
+- Default layout & ukuran dasar ada di `controlsLayout.js`.
+- `applyLayout()` menulis inline `left/top/width/height/font-size/transform` pada `#btn-fire`, `#btn-dash`, `#btn-jump`, `#joystick-zone`; dipanggil saat boot, resize, perubahan editor/import/reset.
+- `#touch-controls` berada di luar `#hud` agar bisa ditampilkan di mode editor tanpa HUD.
+- File template JSON: `{ app, type, version, exportedAt, controls }`; importer menerima juga objek `controls` mentah, melakukan clamp & fallback ke default per kontrol.
 
 ## 7. Build & Deploy
 
-- `npm run dev` — Vite dev server (`--host` agar bisa dibuka dari HP di LAN).
-- `npm run build` — output ke `dist/` (JS ±660 KB / ±174 KB gzip; CSS ±27 KB).
+- `npm run dev` / `npm run build` (Vite 7) / `npm run preview`.
 - `vercel.json`: `buildCommand: npm run build`, `outputDirectory: dist`.
-- Model & favicon ada di `public/` sehingga disalin apa adanya ke `dist/`.
+- Dependensi runtime: `three`, `@fontsource/rajdhani`, `@fontsource/press-start-2p`; dev: `vite`.
+- Aset publik: `public/models/robot.glb` (≈ 436 KB hasil prune), `public/favicon.svg`.

@@ -1,6 +1,7 @@
 import '@fontsource/rajdhani/500.css';
 import '@fontsource/rajdhani/600.css';
 import '@fontsource/rajdhani/700.css';
+import '@fontsource/press-start-2p/400.css';
 import './styles.css';
 
 import * as THREE from 'three';
@@ -8,6 +9,7 @@ import { storage } from './core/storage.js';
 import { AudioManager } from './core/audio.js';
 import { Input } from './core/input.js';
 import { enterFullscreen, toggleFullscreen } from './core/fullscreen.js';
+import { applyLayout, getLayout } from './core/controlsLayout.js';
 import { World } from './game/world.js';
 import { NavGrid } from './ai/navigation.js';
 import { Effects } from './game/effects.js';
@@ -15,9 +17,11 @@ import { Viewmodel } from './game/viewmodel.js';
 import { loadRobotAsset } from './game/models.js';
 import { Game } from './game/Game.js';
 import { UI } from './ui/ui.js';
+import { LayoutEditor } from './ui/layoutEditor.js';
 
 let game = null;
 let input = null;
+let layoutEditor = null;
 
 function updateOrientation() {
   if (!input) return;
@@ -29,9 +33,9 @@ async function boot() {
   const settings = storage.loadSettings();
   const audio = new AudioManager(settings);
 
-  // --- renderer ---
+  // --- renderer (antialias hanya untuk kualitas Tinggi; Auto/Hemat tanpa MSAA) ---
   const renderer = new THREE.WebGLRenderer({
-    antialias: settings.quality !== 'low',
+    antialias: settings.quality === 'high',
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -41,8 +45,8 @@ async function boot() {
 
   // --- scene ---
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a1424);
-  scene.fog = new THREE.Fog(0x0a1424, 60, 150);
+  scene.background = new THREE.Color(0x100726);
+  scene.fog = new THREE.Fog(0x100726, 38, 105);
 
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.08, 220);
   camera.rotation.order = 'YXZ';
@@ -53,7 +57,7 @@ async function boot() {
   const effects = new Effects(scene);
   const viewmodel = new Viewmodel(camera);
 
-  // --- UI (handlers mereferensikan game via closure) ---
+  // --- UI ---
   const ui = new UI({
     audio,
     settings,
@@ -80,6 +84,9 @@ async function boot() {
         audio.unlock();
         toggleFullscreen();
       },
+      onOpenLayout: () => {
+        layoutEditor?.open();
+      },
     },
   });
 
@@ -90,9 +97,16 @@ async function boot() {
       if (game) game.handlePointerLockLost();
     },
   });
+  applyLayout(getLayout());
   updateOrientation();
 
-  // --- loading ---
+  // --- layout editor ---
+  layoutEditor = new LayoutEditor({
+    audio,
+    notify: (msg) => ui.toast(msg),
+  });
+
+  // --- loading model ---
   ui.setLoading(0.08, 'Menyiapkan arena…');
   let asset;
   try {
@@ -112,6 +126,7 @@ async function boot() {
 
   window.addEventListener('resize', () => {
     updateOrientation();
+    applyLayout(getLayout());
     if (game) {
       game.resize();
       if (input.isTouch && document.body.classList.contains('is-portrait') && game.state === 'playing') {
@@ -125,8 +140,8 @@ async function boot() {
     if (game) game.handleVisibility();
   });
 
-  // Debug hook ringan (dipakai untuk pengujian smoke test).
-  window.__MYFPS = { get game() { return game; }, ui, audio, input, settings };
+  // Debug hook untuk pengujian.
+  window.__MYFPS = { get game() { return game; }, ui, audio, input, settings, layoutEditor };
 
   ui.setLoading(1, 'Siap!');
   game.start();

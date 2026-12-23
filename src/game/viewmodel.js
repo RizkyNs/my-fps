@@ -14,7 +14,8 @@ export class Viewmodel {
     const gunmetal = new THREE.MeshLambertMaterial({ color: 0x2b3648 });
     const dark = new THREE.MeshLambertMaterial({ color: 0x1b2433 });
     const mid = new THREE.MeshLambertMaterial({ color: 0x3b4c66 });
-    const accent = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const accent = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    this.accentMat = accent;
 
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
       const m = new THREE.Mesh(geo, mat);
@@ -84,6 +85,10 @@ export class Viewmodel {
 
   setReloading(progress) {
     this.reloadProgress = progress;
+  }
+
+  setOverdrive(active) {
+    this.accentMat.color.setHex(active ? 0xfde047 : 0x22d3ee);
   }
 
   setVisible(v) {

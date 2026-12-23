@@ -1,8 +1,7 @@
-import { TEAM_BLUE } from '../core/config.js';
 import { Minimap } from './minimap.js';
 
 // ============================================================================
-// UI — semua layar (loading, menu, modal, pause, hasil) + HUD.
+// UI — layar (loading, menu, modal, pause, hasil), HUD Skor Attack, FPS meter.
 // ============================================================================
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +31,7 @@ export class UI {
     this.crosshairTimer = null;
     this.vignetteTimer = null;
     this.minimap = null;
-    this._c = {}; // cache nilai DOM agar tidak menulis ulang tiap frame
+    this._c = {};
 
     this._bind();
     this.syncSettings();
@@ -58,6 +57,7 @@ export class UI {
     click('btn-pause-settings', () => this.openModal('settings'));
     click('btn-rematch', () => this.handlers.onRematch?.());
     click('btn-menu', () => this.handlers.onMenu?.());
+    click('btn-open-layout', () => this.handlers.onOpenLayout?.());
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -67,7 +67,6 @@ export class UI {
       });
     });
 
-    // Difficulty (di menu & di pengaturan — sinkron)
     document.querySelectorAll('#difficulty-seg button, #difficulty-seg-2 button').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.unlock();
@@ -76,7 +75,6 @@ export class UI {
       });
     });
 
-    // Kualitas grafis
     document.querySelectorAll('#quality-seg button').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.unlock();
@@ -101,11 +99,9 @@ export class UI {
       this.updateSetting('volume', v);
     });
 
-    $('set-haptics').addEventListener('change', (e) => {
-      this.updateSetting('haptics', e.target.checked);
-    });
+    $('set-haptics').addEventListener('change', (e) => this.updateSetting('haptics', e.target.checked));
+    $('set-showfps').addEventListener('change', (e) => this.updateSetting('showFps', e.target.checked));
 
-    // Mute
     $('btn-mute').addEventListener('click', () => {
       this.audio.unlock();
       this.settings.muted = !this.settings.muted;
@@ -114,7 +110,6 @@ export class UI {
       this.onSettingsChange(this.settings);
     });
 
-    // Fullscreen
     $('btn-fullscreen').addEventListener('click', () => {
       this.audio.unlock();
       this.handlers.onToggleFullscreen?.();
@@ -139,6 +134,8 @@ export class UI {
     if (vol) { vol.value = s.volume; $('set-volume-out').textContent = String(s.volume); }
     const hap = $('set-haptics');
     if (hap) hap.checked = !!s.haptics;
+    const fps = $('set-showfps');
+    if (fps) fps.checked = !!s.showFps;
     document.querySelectorAll('#difficulty-seg button, #difficulty-seg-2 button').forEach((b) => {
       b.classList.toggle('active', b.dataset.difficulty === s.difficulty);
     });
@@ -192,17 +189,19 @@ export class UI {
     if (text) $('loading-text').textContent = text;
   }
 
-  updateLastMatch(stats) {
-    const box = $('last-match');
-    const text = $('last-match-text');
-    if (!stats || !stats.lastMatch) { box.classList.add('hidden'); return; }
-    const m = stats.lastMatch;
-    box.classList.remove('hidden');
-    text.replaceChildren();
-    const res = document.createElement('span');
-    res.className = m.result === 'win' ? 'win' : (m.result === 'lose' ? 'lose' : '');
-    res.textContent = m.result === 'win' ? 'MENANG' : (m.result === 'lose' ? 'KALAH' : 'SERI');
-    text.append(res, document.createTextNode(`  ${m.blueScore}–${m.redScore} · ${m.kills}K / ${m.deaths}D / ${m.assists}A`));
+  updateBestStats(stats) {
+    const s = stats || {};
+    $('best-score').textContent = Number(s.bestScore || 0).toLocaleString('id-ID');
+    const rankEl = $('best-rank');
+    if (s.bestRank) {
+      rankEl.textContent = s.bestRank;
+      rankEl.classList.remove('empty');
+      rankEl.dataset.rank = s.bestRank;
+    } else {
+      rankEl.textContent = '-';
+      rankEl.classList.add('empty');
+    }
+    $('best-combo').textContent = '×' + (s.bestCombo || 0);
   }
 
   // -------------------------------------------------------------------------
@@ -237,16 +236,19 @@ export class UI {
   resetHud() {
     this._c = {};
     this.setHealth(100);
-    this.setAmmo(24, 24, false);
-    this.setScore(0, 0);
-    this.setTimer(180);
-    this.setKDA(0, 0, 0);
+    this.setScore(0);
+    this.setTimer(90);
+    this.setKDA(0, 0);
+    this.setCombo(0, 0);
     this.setSpawnProtect(null);
-    this.showReload(null);
+    this.setBuffs(null, 0);
+    this.setDashCooldown(0);
+    this.setFpsMeter(null);
     this.hideDeath();
     $('killfeed').replaceChildren();
     $('damage-arrows').replaceChildren();
     $('shot-feedback').className = '';
+    $('score-popup').className = '';
     $('hitmarker').className = '';
     $('low-hp').classList.remove('active');
     $('vignette').style.opacity = 0;
@@ -266,24 +268,27 @@ export class UI {
     $('low-hp').classList.toggle('active', clamped > 0 && clamped <= 30);
   }
 
-  setAmmo(ammo, max, reloading) {
-    const key = `${ammo}|${max}|${reloading}`;
-    if (this._c.ammo === key) return;
-    this._c.ammo = key;
-    const val = $('ammo-value');
-    const shown = Math.max(0, Math.round(ammo));
-    val.textContent = reloading ? '··' : String(shown);
-    val.classList.toggle('low', !reloading && shown <= 6);
-    $('ammo-max').textContent = String(max);
-    $('ammo-label').textContent = reloading ? 'RELOAD' : 'AMMO';
+  setBuffs(overdriveSeconds, shieldHp) {
+    const od = overdriveSeconds && overdriveSeconds > 0 ? overdriveSeconds.toFixed(1) : '';
+    const sh = shieldHp && shieldHp > 0 ? Math.round(shieldHp) : 0;
+    const key = od + '|' + sh;
+    if (this._c.buffs === key) return;
+    this._c.buffs = key;
+
+    const odEl = $('buff-overdrive');
+    odEl.classList.toggle('hidden', !od);
+    if (od) $('buff-overdrive-sec').textContent = od;
+
+    const shEl = $('buff-shield');
+    shEl.classList.toggle('hidden', sh <= 0);
+    if (sh > 0) $('buff-shield-val').textContent = String(sh);
   }
 
-  setScore(blue, red) {
-    const key = blue + '|' + red;
+  setScore(score) {
+    const key = String(score);
     if (this._c.score === key) return;
     this._c.score = key;
-    $('score-blue').textContent = String(blue);
-    $('score-red').textContent = String(red);
+    $('score-value').textContent = Number(score).toLocaleString('id-ID');
   }
 
   setTimer(seconds) {
@@ -293,20 +298,31 @@ export class UI {
     this._c.timer = key;
     const m = Math.floor(s / 60);
     const r = s % 60;
-    $('match-timer').textContent = `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    const el = $('match-timer');
+    el.textContent = `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    el.classList.toggle('low-time', s <= 10);
   }
 
-  setTarget(kills) {
-    $('match-target').textContent = `TARGET ${kills} KILL`;
-  }
-
-  setKDA(k, d, a) {
-    const key = `${k}|${d}|${a}`;
+  setKDA(k, d) {
+    const key = k + '|' + d;
     if (this._c.kda === key) return;
     this._c.kda = key;
     $('stat-k').textContent = String(k);
     $('stat-d').textContent = String(d);
-    $('stat-a').textContent = String(a);
+  }
+
+  setCombo(combo, ratio) {
+    const show = combo >= 2;
+    const pct = show ? Math.round(Math.max(0, Math.min(1, ratio)) * 20) * 5 : 0;
+    const key = `${show ? combo : 0}|${pct}`;
+    if (this._c.combo === key) return;
+    this._c.combo = key;
+    const pill = $('combo-pill');
+    pill.classList.toggle('hidden', !show);
+    if (show) {
+      $('combo-text').textContent = `COMBO ×${combo}`;
+      $('combo-fill').style.width = pct + '%';
+    }
   }
 
   setSpawnProtect(remaining) {
@@ -323,20 +339,27 @@ export class UI {
     $('spawn-protect-sec').textContent = key;
   }
 
-  showReload(progress) {
-    const key = progress === null ? 'none' : String(Math.round(Math.max(0, Math.min(1, progress)) * 100));
-    if (this._c.reload === key) return;
-    this._c.reload = key;
-    const el = $('reload-hint');
-    const ch = $('crosshair');
-    if (progress === null) {
+  setDashCooldown(remaining) {
+    const active = remaining > 0.05;
+    const key = active ? remaining.toFixed(1) : 'ready';
+    if (this._c.dash === key) return;
+    this._c.dash = key;
+    const btn = $('btn-dash');
+    if (!btn) return;
+    btn.classList.toggle('cooldown', active);
+    const label = $('dash-state');
+    if (label) label.textContent = active ? remaining.toFixed(1) + 's' : 'SIAP';
+  }
+
+  setFpsMeter(text) {
+    const el = $('fps-meter');
+    if (!el) return;
+    if (!text) {
       el.classList.add('hidden');
-      ch.classList.remove('reloading');
       return;
     }
     el.classList.remove('hidden');
-    ch.classList.add('reloading');
-    $('reload-fill').style.width = key + '%';
+    el.textContent = text;
   }
 
   pulseCrosshair() {
@@ -353,26 +376,36 @@ export class UI {
     this.hitmarkerTimer = setTimeout(() => { el.className = ''; }, 180);
   }
 
-  showPopup(text, kind) {
+  showPopup(text, kind, sub = '') {
     const el = $('shot-feedback');
     el.textContent = text;
     el.className = 'show' + (kind ? ' ' + kind : '');
+    const sp = $('score-popup');
+    if (sub) {
+      sp.textContent = sub;
+      sp.className = 'show';
+    } else {
+      sp.className = '';
+    }
     clearTimeout(this.feedbackTimer);
-    this.feedbackTimer = setTimeout(() => { el.className = ''; }, 700);
+    this.feedbackTimer = setTimeout(() => {
+      el.className = '';
+      sp.className = '';
+    }, 760);
   }
 
   addKillfeed(attacker, victim, opts = {}) {
     const feed = $('killfeed');
     const item = document.createElement('div');
     item.className = 'kf-item' + (opts.me ? ' me' : '');
-    const mk = (name, team) => {
+    const mk = (ent) => {
       const s = document.createElement('span');
-      s.className = team === TEAM_BLUE ? 'b' : 'r';
-      s.textContent = name;
+      s.className = ent.isPlayer ? 'b' : 'r';
+      s.textContent = ent.name;
       return s;
     };
-    if (attacker) item.append(mk(attacker.name, attacker.team));
-    else item.append(document.createTextNode('Sistem'));
+    if (attacker) item.append(mk(attacker));
+    else item.append(document.createTextNode('SISTEM'));
     if (opts.headshot) {
       const hs = document.createElement('span');
       hs.className = 'hs';
@@ -381,10 +414,10 @@ export class UI {
     } else {
       item.append(document.createTextNode(' › '));
     }
-    item.append(mk(victim.name, victim.team));
+    item.append(mk(victim));
     feed.prepend(item);
-    while (feed.children.length > 5) feed.lastElementChild.remove();
-    setTimeout(() => { if (item.parentNode) item.remove(); }, 4200);
+    while (feed.children.length > 4) feed.lastElementChild.remove();
+    setTimeout(() => { if (item.parentNode) item.remove(); }, 3600);
   }
 
   showDamageFrom(angleRad) {
@@ -410,59 +443,48 @@ export class UI {
   }
 
   updateRespawnCount(seconds) {
-    $('respawn-count').textContent = String(Math.max(0, Math.ceil(seconds)));
+    const key = String(Math.max(0, Math.ceil(seconds)));
+    if (this._c.respawn === key) return;
+    this._c.respawn = key;
+    $('respawn-count').textContent = key;
   }
 
   hideDeath() {
     $('death-overlay').classList.add('hidden');
+    this._c.respawn = '';
   }
 
   // -------------------------------------------------------------------------
-  // Results
+  // Hasil (Skor Attack)
   // -------------------------------------------------------------------------
-  showResults({ result, reason, blueScore, redScore, rows, player, timeText }) {
-    const title = $('results-title');
-    title.textContent = result === 'win' ? 'KEMENANGAN' : (result === 'lose' ? 'KEKALAHAN' : 'SERI');
-    title.className = result === 'win' ? 'win' : (result === 'lose' ? 'lose' : 'draw');
-    $('results-eyebrow').textContent = reason;
-    $('results-blue').textContent = String(blueScore);
-    $('results-red').textContent = String(redScore);
-    $('results-meta').textContent = `K ${player.kills} · D ${player.deaths} · A ${player.assists}  |  Waktu ${timeText}`;
+  showResults({ rank, score, isNewBest, kills, deaths, bestCombo, accuracy, timeText, bestScore }) {
+    $('results-eyebrow').textContent = 'WAKTU HABIS';
+    $('results-title').textContent = 'SKOR ATTACK';
+    const badge = $('results-rank');
+    badge.textContent = rank;
+    badge.dataset.rank = rank;
+    $('results-score').textContent = Number(score).toLocaleString('id-ID');
+    $('results-best').classList.toggle('hidden', !isNewBest);
 
-    const table = $('results-table');
-    table.replaceChildren();
-    const thead = document.createElement('thead');
-    const hr = document.createElement('tr');
-    for (const [label, cls] of [['#', ''], ['PEMAIN', ''], ['K', 'num'], ['D', 'num'], ['A', 'num'], ['SKOR', 'num']]) {
-      const th = document.createElement('th');
-      th.textContent = label;
-      if (cls) th.className = cls;
-      hr.appendChild(th);
+    const stats = $('results-stats');
+    stats.replaceChildren();
+    const items = [
+      ['KILL', String(kills)],
+      ['MATI', String(deaths)],
+      ['COMBO TERBAIK', '×' + bestCombo],
+      ['AKURASI', accuracy + '%'],
+    ];
+    for (const [label, value] of items) {
+      const box = document.createElement('div');
+      box.className = 'stat-box';
+      const l = document.createElement('span');
+      l.textContent = label;
+      const v = document.createElement('b');
+      v.textContent = value;
+      box.append(l, v);
+      stats.appendChild(box);
     }
-    thead.appendChild(hr);
-    table.appendChild(thead);
-
-    const tbody = document.createElement('tbody');
-    rows.forEach((r, i) => {
-      const tr = document.createElement('tr');
-      if (r.isPlayer) tr.classList.add('me');
-      if (i === 0) tr.classList.add('mvp');
-      const rank = document.createElement('td');
-      rank.textContent = i === 0 ? '★' : String(i + 1);
-      const name = document.createElement('td');
-      const dot = document.createElement('span');
-      dot.className = 'team-dot ' + (r.team === TEAM_BLUE ? 'blue' : 'red');
-      name.append(dot, document.createTextNode(r.name + (i === 0 ? ' · MVP' : '')));
-      tr.append(rank, name);
-      for (const v of [r.kills, r.deaths, r.assists, r.score]) {
-        const td = document.createElement('td');
-        td.className = 'num';
-        td.textContent = String(v);
-        tr.appendChild(td);
-      }
-      tbody.appendChild(tr);
-    });
-    table.appendChild(tbody);
+    $('results-meta').textContent = `Waktu ${timeText} · Rekor skor ${Number(bestScore || 0).toLocaleString('id-ID')}`;
   }
 
   toast(message) {
@@ -470,6 +492,6 @@ export class UI {
     el.textContent = message;
     el.classList.add('show');
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    this._toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
   }
 }

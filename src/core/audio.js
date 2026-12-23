@@ -127,6 +127,24 @@ export class AudioManager {
     [523, 659, 880].forEach((f, i) => this.tone(f, f, 0.075, 'triangle', 0.05, i * 0.05));
   }
   jump() { this.tone(220, 430, 0.09, 'square', 0.04); }
+  dash() {
+    this.noise(0.15, 0.11, 3400);
+    this.tone(320, 980, 0.14, 'sawtooth', 0.045);
+  }
+  overdrive() {
+    [440, 660, 880, 1320].forEach((f, i) => this.tone(f, f * 1.18, 0.09, 'square', 0.05, i * 0.055));
+  }
+  shieldUp() {
+    [330, 494, 660, 988].forEach((f, i) => this.tone(f, f, 0.12, 'triangle', 0.055, i * 0.06));
+  }
+  combo(level) {
+    const base = 500 + Math.min(level, 8) * 70;
+    this.tone(base, base * 1.45, 0.09, 'square', 0.055);
+    this.tone(base * 1.5, base * 2.1, 0.1, 'triangle', 0.045, 0.06);
+  }
+  newBest() {
+    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => this.tone(f, f, 0.12, 'square', 0.055, i * 0.09));
+  }
   death() {
     this.tone(330, 80, 0.45, 'sawtooth', 0.08);
     this.noise(0.35, 0.1, 700, 0.05);

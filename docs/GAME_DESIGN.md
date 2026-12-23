@@ -1,154 +1,144 @@
-# GAME DESIGN — MY FPS v2.0
+# GAME DESIGN — MY FPS ARCADE v3.0
 
-Dokumen ini menjelaskan alur permainan, aturan, kontrol, AI, peta, dan keputusan desain utama.
+Dokumen ini menjelaskan arah desain, alur, aturan, kontrol, AI, map, dan keputusan performa.
 
-## 1. Tujuan & Pillar
+## 1. Arah Desain: Krunker-like Retro Arcade
 
-- **Sekali buka langsung paham** — satu tombol utama `MAIN`, satu aturan sederhana: 4v4, 40 kill atau 3 menit.
-- **Satu sesi HP = 3 menit** — cukup singkat untuk dites berulang, cukup panjang untuk terasa seperti pertandingan.
-- **Landscape-first** — pengalaman utama adalah layar penuh mendatar dengan joystick kiri dan tombol aksi di kanan.
-- **Umpan balik jelas** — setiap tembakan, kena, headshot, kill, dan respawn punya respons visual + audio + haptic.
+Bukan CS mini. Fokus pada **satu loop sederhana yang nagih**:
+
+- **Cepat & responsif** — gerak 11 unit/dtk dengan akselerasi hampir instan, tanpa reload/ammo, TTK cepat (3 tembakan badan / 2 headshot), respawn 1,6 detik.
+- **Kejar skor** — satu sesi 90 detik, combo multiplier hingga ×8, rank S/A/B/C/D, rekor tersimpan.
+- **Retro arcade** — arena neon kecil, robot GLB magenta, font pixel, HUD skor/combo, popup `DOUBLE KILL` / `RAMPAGE!`.
+- **Satu tombol untuk mulai** — `MAIN` langsung fullscreen + countdown; `MAIN LAGI` instan di layar hasil.
 
 ## 2. Flow Permainan
 
 ```
 Loading (muat model GLB)
    ↓
-Main Menu ──► Cara Bermain / Pengaturan (modal)
+Main Menu ──► Cara Bermain / Pengaturan ──► Atur Layout Tombol
    │
    └─► [MAIN] ──► enterFullscreen() + orientation lock
                      ↓
-                 Countdown 3 · 2 · 1 · MULAI!  (bot & pemain dibekukan)
+                 Countdown 3 · 2 · 1 · MULAI!
                      ↓
-                 PLAYING ◄──────────────┐
-                  │  │                  │
-                  │  ├─► Paused ────► Resume / Pengaturan / Menu
-                  │  │      (Esc / pindah tab / tombol jeda)
-                  │  │
-                  │  └─► Kematian pemain → respawn 3 detik (match tetap jalan)
-                  │
-                  └─► Skor ≥ 40 atau waktu habis
-                           ↓
-                      RESULTS (kedua tim, MVP, highlight pemain)
-                        ├─► MAIN LAGI  → reset state, kembali ke Countdown (tanpa reload)
-                        └─► MENU UTAMA → kembali ke Main Menu (tanpa reload)
+                 PLAYING (90 detik, FFA vs 5 bot) ◄──┐
+                  │  ├─► Paused (Esc / tab / portrait / tombol jeda)
+                  │  ├─► Player mati → respawn 1,6 dtk (match jalan terus)
+                  │  └─► Waktu habis
+                  │           ↓
+                  │      RESULTS: rank, skor, NEW BEST, kill/mati/combo/akurasi
+                  │        ├─► MAIN LAGI  → reset & countdown (tanpa reload)
+                  │        └─► MENU UTAMA → menu (tanpa reload)
 ```
 
-Semua perpindahan layar terjadi di dalam satu halaman; tidak ada `location.reload()`.
+## 3. Aturan Skor Attack
 
-## 3. Aturan Pertandingan
-
-| Aturan | Nilai | Ada di |
+| Aturan | Nilai | Sumber |
 | --- | --- | --- |
-| Tim | Biru: pemain + 3 bot sekutu · Merah: 4 bot | `CONFIG.teamSize`, `BOT_NAMES` |
-| Durasi | 180 detik | `CONFIG.matchDuration` |
-| Target kill | 40 | `CONFIG.killTarget` |
-| HP | 100 | `CONFIG.maxHealth` |
-| Damage | 25 · headshot ×2 (50) | `CONFIG.weapon` |
-| Fire rate pemain | 140 ms | `CONFIG.weapon.fireRate` |
-| Magazine | 24 · reload 1,15 detik | `CONFIG.weapon` |
-| Respawn | 3 detik | `CONFIG.respawnTime` |
-| Spawn protection | 2,5 detik (tidak bisa dilukai, bot juga mengabaikan target kebal) | `CONFIG.spawnProtection` |
-| Medkit | +35 HP, respawn 12 detik, 6 titik | `CONFIG.pickupHeal`, `MAP.pickups` |
-| Skor pemain | `kill×10 + assist×5 − death×2` | `Combatant.scoreValue` |
+| Lawan | 5 bot FFA (semua saling serang, termasuk bot vs bot) | `CONFIG.botCount`, `BOT_NAMES` |
+| Durasi | 90 detik | `CONFIG.matchDuration` |
+| HP | 100, regen 16/dtk setelah 3,5 dtk tanpa damage | `CONFIG.maxHealth`, `regenDelay`, `regenRate` |
+| Damage | 34 badan · headshot ×2 (68) | `CONFIG.weapon` |
+| Fire rate | 150 ms (Overdrive ÷1,75) | `CONFIG.weapon.fireRate` |
+| Ammo | Tak terbatas, tanpa reload | — |
+| Respawn | pemain 1,6 dtk · bot 2,0 dtk · spawn protection 1,5 dtk | `CONFIG.respawnTime`, `botRespawnTime`, `spawnProtection` |
+| Dash | 27 unit/dtk selama 0,16 dtk, cooldown 1,7 dtk | `CONFIG.player` |
+| Skor kill | `(100 + 50 headshot) × combo` | `CONFIG.score` |
+| Combo | Naik bila kill berikutnya dalam 4 dtk; maks ×8; reset saat mati/waktu habis | `comboWindow`, `maxCombo` |
+| Multi-kill | 2+ kill dalam 1,6 dtk → `DOUBLE KILL`; 3+ → `RAMPAGE!` | `multiKillWindow` |
+| Rank | S ≥ 6.500 · A ≥ 4.200 · B ≥ 2.500 · C ≥ 1.200 · D | `CONFIG.score.ranks` |
+| Akurasi | `hit / shotsFired` (maks 100%) | `Game.shotsFired/shotsHit` |
 
-Pemenang: tim dengan skor kill lebih tinggi saat waktu habis, atau tim pertama yang mencapai 40 kill. Skor sama = seri.
+## 4. Power-up
 
-## 4. Kontrol
-
-### HP (landscape, sentuh)
-- **Joystick kiri** — bergerak relatif terhadap arah hadap kamera.
-- **Area bidik (seluruh layar di luar tombol)** — geser untuk mengubah yaw/pitch. **Tidak** menembak.
-- **Tombol FIRE** (besar, 108–116 px) — tahan untuk menembak otomatis sesuai fire rate, dan **geser di tombol FIRE untuk membidik sambil menembak** (satu jempol kanan). Bisa juga menahan FIRE dengan satu jari sementara jari lain menggeser area bidik.
-- Sensitivitas sentuh default 0,0058 rad/px CSS (mouse 0,0021), dikali pengaturan Sensitivitas Aim (0,4–2,0×).
-- **Tombol LOMPAT** — lompat (gravitasi 21, kecepatan lompat 7,2).
-- **Tombol RELOAD** — isi ulang magazine; reload otomatis juga berjalan saat peluru habis.
-- **Tombol jeda / mute / fullscreen** — pojok kanan atas.
-
-### PC (keyboard + mouse)
-- `W A S D` / panah: gerak · Mouse: bidik (klik kanan kiri pada layar untuk lock kursor) · Klik kiri: tembak · `Spasi`: lompat · `R`: reload.
-- `Esc` melepas pointer lock dan otomatis menjeda pertandingan.
-
-### Fullscreen & orientasi
-- Menekan **MAIN** memanggil `document.documentElement.requestFullscreen()` secara sinkron di dalam handler klik (user gesture), lalu mencoba `screen.orientation.lock('landscape')` (Android Chrome). Semua kegagalan ditangkap tanpa error.
-- Tombol fullscreen manual selalu tersedia di sudut kanan atas sejak menu.
-- Di HP portrait, overlay "Putar HP ke Landscape" menutupi layar; jika pertandingan sedang berjalan, game otomatis dijeda.
-- `visibilitychange` (pindah aplikasi/tab) saat playing → otomatis jeda.
-
-## 5. Model 3D
-
-- **Bot**: `public/models/robot.glb` (RobotExpressive, CC0) — 14 bagian skinned mesh, 14 klip animasi (Idle, Running, Jump, Death, dll.).
-- Setiap bot memakai clone skeleton (`SkeletonUtils.clone`) dan material yang di-clone per tim:
-  - Material `Main` → warna utama tim (biru `#38bdf8`, merah `#fb7185`) + emissive tipis.
-  - Material `Grey` → armor bernuansa tim.
-  - Material `Black` → gelap.
-- Orientasi model: menghadap `+Z`; `root.rotation.y = yaw` dengan `forward = (sin yaw, 0, cos yaw)`.
-- Skala dinormalisasi agar tinggi bot = 2,7 unit.
-- **Viewmodel pemain**: senjata low-poly prosedural yang menempel di kamera (receiver, handguard, laras, stock, grip, magazine, sight, aksen tim), dengan muzzle flash, recoil, sway, bob, dan animasi reload.
-
-## 6. Peta
-
-- Ukuran arena: **100 × 72 unit** (`x ∈ [-50, 50]`, `z ∈ [-36, 36]`), simetris antara biru (`z+`) dan merah (`z−`).
-- Layout 3 lane: tengah (dua pemisah vertikal + crate), kiri/kanan (cover vertikal + blok sudut), serta barikade di depan masing-masing base dengan celah tengah dan samping.
-- Base pad biru di `z = +30`, merah di `z = −30`, dengan tekstur hazard bergaris warna tim.
-- 6 titik medkit: tengah-utara/selatan, side lane kiri/kanan, dan dua di tengah.
-- Seluruh definisi ada di `src/game/mapData.js` dan dirender ke 3D oleh `world.js` (tembok di-merge per jenis) serta ke minimap statis.
-
-## 7. Sistem Tempur
-
-- **Hitscan terpadu** (`Game.resolveShot`) dipakai pemain dan bot:
-  1. Hitung jarak tembok terdekat dengan ray-AABB matematis (`World.raycastWalls`).
-  2. Untuk setiap musuh hidup, uji ray terhadap dua bola: badan (`y=1.15, r=0.82`) dan kepala (`y=2.25, r=0.44`).
-  3. Target valid = yang paling dekat sebelum tembok. Kepala lebih dekat → headshot ×2.
-  4. Target dengan spawn protection menghentikan peluru tanpa damage (percikan biru).
-- **Spread** pemain: 0,0022 dasar + 0,012 saat bergerak + 0,028 saat di udara.
-- **Recoil**: kick kamera 0,012 rad per tembakan + dorongan viewmodel.
-- **Reload**: manual (`RELOAD`/`R`) atau otomatis saat ammo habis.
-- **Amplop suara & efek**: tracer pool 24, impact pool 22, muzzle flash 2 bidang menyilang, popup damage/headshot/kill.
-
-## 8. AI Bot
-
-State: `PATROL`, `SEARCH`, `COMBAT`, `HEAL`.
-
-- **Persepsi** diperbarui tiap ±0,1–0,17 detik (stagger per bot): musuh dalam `viewDistance`, berada dalam FOV ±57,5° (kecuali jarak < 8), dan tidak terhalang tembok. Target dengan spawn protection diabaikan.
-- **Reaction time**: saat target baru terlihat, bot menunggu `difficulty.reaction × 0,8–1,2` sebelum boleh menembak.
-- **COMBAT**: menghadap target, menjaga jarak (maju bila > 24, mundur bila < 8), strafe kiri/kanan periodik, sesekali lompat dodge; menembak dengan spread & damage multiplier sesuai kesulitan.
-- **SEARCH**: menuju posisi terakhir terlihat via A*; menyerah setelah ±2,4 detik tidak terlihat.
-- **HEAL**: bila HP ≤ 52, cari medkit aktif terdekat dan tempuh dengan A*.
-- **PATROL**: jelajah titik acak bebas via A*; mendeteksi stuck dan memilih ulang tujuan.
-- **Navigasi**: grid 2×2 unit (50×36 sel), A* 8 arah tanpa memotong sudut, path smoothing berbasis line-of-sight grid, buffer pencarian dipakai ulang tanpa alokasi besar.
-- **Difficulties** (`CONFIG.difficulty`):
-
-| Level | Reaction | Spread | Shot gap | View | Damage | Strafe | Head aim |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Mudah | 0,72 s | 0,075 | 720 ms | 62 | ×0,75 | 0,35 | 8% |
-| Sedang | 0,44 s | 0,038 | 500 ms | 80 | ×1 | 0,55 | 18% |
-| Sulit | 0,26 s | 0,020 | 380 ms | 95 | ×1 | 0,75 | 32% |
-
-## 9. UI/UX
-
-- **Menu**: badge aturan, judul besar, tagline, pemilih kesulitan, tombol `MAIN` (auto-fullscreen), `CARA BERMAIN`, `PENGATURAN`, statistik match terakhir, footer kredit. Latar belakang 3D arena dengan kamera orbit dan bot idle.
-- **HUD**: skor & timer & target di tengah atas; HP + KDA + ammo + killfeed di kiri atas; minimap, jeda/mute/fullscreen di kanan atas; crosshair/hitmarker/popup di tengah; pill spawn protect di bawah skor; overlay kematian & vignette damage.
-- **Kontrol sentuh** hanya muncul di perangkat pointer kasar (`pointer: coarse`) dan hanya saat state `playing`.
-- **Hasil**: judul menang/kalah/seri, skor, ringkasan K/D/A + waktu, tabel kedua tim (8 baris, highlight pemain, MVP), tombol `MAIN LAGI` & `MENU UTAMA`.
-- **Responsif**: aman untuk notch (`env(safe-area-inset-*)`), layout dipadatkan pada tinggi layar ≤ 480px (mis. Galaxy A14 915×412), modal bisa di-scroll bila perlu.
-
-## 10. Kualitas Grafis & Performa
-
-| Mode | Antialias (saat init) | Pixel ratio cap | Adaptif |
+| Jenis | Efek | Respawn | Visual |
 | --- | --- | --- | --- |
-| Auto (default) | Ya | `min(dpr, 1.25)` | Ya — turun 0,12 bila FPS < 42, naik 0,06 bila > 57 |
-| Tinggi | Ya | `min(dpr, 2)` | Tidak |
-| Hemat | Tidak | `min(dpr, 1) × 0,8` | Tidak |
+| **Medkit** | +40 HP langsung (pemain & bot) | 12 dtk | Kubus hijau ikon palang |
+| **Overdrive** | Fire rate ×1,75 selama 8 dtk; aksen senjata jadi emas | 16 dtk | Kubus emas ikon petir |
+| **Shield** | +50 perisai selama 12 dtk; menyerap damage sebelum HP | 16 dtk | Kubus cyan ikon perisai |
 
-- Tanpa shadow map, tanpa CDN (Three.js dibundel Vite), tanpa file audio.
-- Tembok di-merge per jenis; pickup 1 draw call; tracer & impact di-pool; minimap 10 Hz; frustum culling bot aktif; array vektor sementara di AI untuk mengurangi GC; penulisan DOM HUD di-cache agar tidak terjadi tiap frame.
-- Font di-bundle via `@fontsource/rajdhani` (subset latin dimuat otomatis oleh browser).
+- Pemain bisa mengambil ketiganya; bot hanya mengambil **Medkit** saat HP ≤ 70.
+- HUD menampilkan chip `OVERDRIVE 7.7s` dan `SHIELD 50`.
+- 8 titik pickup di arena: 4 medkit, 2 overdrive, 2 shield (simetris).
 
-## 11. Rencana Lanjutan (belum dikerjakan)
+## 5. Kontrol
 
-- Latihan/tutorial terpisah (range tembak) & pilihan mode.
-- Variasi senjata / loadout.
-- Papan skor tengah-match.
-- PWA (manifest + service worker) untuk instalasi ke home screen dan main offline.
-- Model/varian bot tambahan & skin.
+### HP Landscape
+- **Joystick kiri** — gerak relatif kamera.
+- **Geser area layar** — bidik (tanpa menembak).
+- **FIRE** — tahan untuk menembak; **geser di tombol FIRE** untuk membidik sambil menembak (satu jempol kanan). Multi-touch: jari lain tetap bisa menggeser area bidik.
+- **DASH** — dash ke arah gerak; bila diam, dash ke depan. Tombol menampilkan sisa cooldown (`1.3s`) dan abu-abu saat belum siap.
+- **LOMPAT** — lompat.
+- Layout default (pada 915×412): FIRE 112 px kanan-bawah, DASH 78 px di kiri FIRE, LOMPAT 62 px di atas DASH, joystick 112 px kiri-bawah. Semua **bisa digeser & diubah ukurannya** di layout editor.
+
+### PC
+- `W A S D` gerak · Mouse bidik (klik kiri layar untuk pointer lock) · Klik kiri tembak · `Shift` dash · `Spasi` lompat · `Esc` jeda.
+
+### Fullscreen & Orientasi
+- `MAIN` memanggil `requestFullscreen()` sinkron di user gesture, lalu `screen.orientation.lock('landscape')` (Android Chrome); semua kegagalan ditangkap.
+- Tombol fullscreen manual di sudut kanan atas sejak menu.
+- HP portrait → overlay "PUTAR HP KE LANDSCAPE"; saat playing otomatis jeda.
+- Pindah tab/aplikasi (`visibilitychange`) → auto-pause.
+
+## 6. Layout Editor & Template
+
+- Dibuka dari **Pengaturan → ATUR LAYOUT TOMBOL**; overlay penuh dengan grid dan kontrol asli (WYSIWYG).
+- Setiap kontrol menyimpan `{ x, y, scale }`:
+  - `x`, `y` = posisi pusat ternormalisasi 0..1 terhadap viewport (portabel antar resolusi).
+  - `scale` = 0,7–1,45 dari ukuran dasar (fraksi tinggi layar: fire 0,272 · dash 0,19 · jump 0,15 · joystick 0,272).
+- Drag memakai pointer capture + clamp agar tidak menutupi toolbar atas, hint, atau bar ukuran bawah (hanya bila kolom horizontalnya bertabrakan).
+- Disimpan di `localStorage` (`myfps:layout:v1`) dan diterapkan ulang saat resize/rotasi.
+- **UNDUH TEMPLATE** → file JSON:
+  ```json
+  { "app": "myfps", "type": "control-layout", "version": 1, "exportedAt": "...",
+    "controls": { "fire": {"x":0.919,"y":0.825,"scale":1}, "dash": {...}, "jump": {...}, "joystick": {...} } }
+  ```
+- **UPLOAD** → file dibaca, divalidasi & di-clamp (`parseLayoutJSON`), lalu diterapkan & disimpan. File tidak valid menampilkan toast error tanpa mengubah layout.
+- **RESET** → kembali ke layout default.
+
+## 7. Map: Retro Neon Arena (68 × 48)
+
+- Batas `x ∈ [-34, 34]`, `z ∈ [-24, 24]`; 10 titik spawn FFA di pinggir, pemain mulai di `(0, 20)` menghadap tengah.
+- 15 objek interior: pilar tengah 4×4, 4 kubus diagonal, 4 cover horizontal, 2 dinding lane samping, 4 cover depan-belakang — semuanya simetris dan mudah dihafal.
+- Tema: lantai grid neon ungu/biru + cincin magenta di tengah, tembok biru-ungu dengan strip cyan, kubus magenta dengan strip pink, pilar ungu dengan strip kuning.
+- Tembok di-merge per jenis (4 body + 4 cap = 8 draw call untuk seluruh arena).
+- Minimap: tembok berwarna neon, pickup berwarna sesuai jenis (hijau/emas/cyan), bot magenta, pemain panah cyan.
+
+## 8. Model 3D
+
+- Bot: `robot.glb` (RobotExpressive, CC0) yang sudah dipruning (satu skin, 59 node, 14 animasi).
+- Pewarnaan bot musuh: material `Main` → magenta `#ff4fa3` (+ emissive ungu), `Grey` → violet `#8b7bd8`, `Black` tetap gelap.
+- Animasi: Idle, Running, Jump, Death (clamp di akhir); frustum culling aktif dengan bounding sphere diperbesar 1,6×.
+- Viewmodel senjata prosedural dengan aksen cyan yang berubah emas saat Overdrive; muzzle flash, recoil, sway, bob.
+- **Catatan performa**: model asli memiliki 14 node / 19 primitif per bot; karena bagian-bagiannya rigged ke bone berbeda, draw call tidak bisa digabung tanpa merusak animasi. Penghematan utama berasal dari 5 bot (bukan 7), frustum culling, penghapusan blur, tanpa MSAA, DPR adaptif, dan merger tembok. Lihat `docs/TESTING.md` untuk hasil ukur.
+
+## 9. AI Bot (FFA)
+
+- Semua combatant dengan `ffaId` berbeda adalah musuh → bot juga saling tembak.
+- Persepsi tiap 0,1–0,17 dtk: jarak pandang, FOV ±60°, LOS raycast; target dengan spawn protection diabaikan.
+- Reaction time sebelum menembak, spread & damage multiplier per kesulitan, strafe & jaga jarak, lompat dodge, A* pathfinding, cari medkit saat HP ≤ 55.
+- Sulit: reaction 0,26 dtk, spread 0,024, gap 400 ms, view 82, damage ×1, headAim 28%.
+- Sedang: 0,44 dtk, 0,042, 540 ms, 70, ×0,8, 14%.
+- Mudah: 0,72 dtk, 0,08, 760 ms, 58, ×0,62, 5%.
+
+## 10. Performa (Target 45–60 FPS di A14)
+
+| Kualitas | Antialias (saat load) | Pixel ratio | Adaptif |
+| --- | --- | --- | --- |
+| Auto (default) | Tidak | `min(dpr, 1.0) × pixelScale` (mulai 0,92) | Ya: turun 0,14 bila FPS < 46 (cooldown 1,1 dtk, lantai 0,58); naik 0,05 bila > 57 |
+| Tinggi | Ya | `min(dpr, 1.75)` | Tidak |
+| Hemat | Tidak | `min(dpr, 1.0) × 0,75` | Tidak |
+
+Perubahan kunci dibanding v2:
+- Semua `backdrop-filter: blur()` dihapus (penyebab utama frame drop di Android).
+- 5 bot (bukan 7) & arena lebih kecil → draw call turun (≈ 84–130 DC vs 200+).
+- Input: posisi joystick diukur sekali saat sentuhan mulai; kecepatan gerak memakai damping 22 (hampir instan); look langsung diterapkan.
+- FPS meter opsional: `Pengaturan → Tampilkan FPS` atau tambahkan `?debug=1` di URL untuk melihat `FPS · pixelRatio · draw call`.
+
+## 11. Roadmap
+
+- Mode tambahan (mis. TDM kilat / Endless).
+- Leaderboard online / kode tantangan.
+- PWA installable + main offline.
+- Skin robot / variasi senjata.

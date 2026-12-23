@@ -1,96 +1,108 @@
-# MY FPS — Arena 4v4
+# MY FPS ARCADE — Skor Attack
 
-Arena shooter **4 vs 4** melawan bot AI yang cepat dimainkan langsung di browser — terutama di **HP Android (landscape)** dan juga PC. Dibangun dengan **Three.js + Vite**, model bot **GLB** beranimasi, dan seluruh suara dibuat prosedural via Web Audio (tanpa aset audio).
+Arena shooter **retro arcade** di browser: 90 detik, FFA melawan 5 bot, sambung combo untuk menggandakan skor, rebut power-up, dash ke sana-kemari, dan pecahkan rekor skormu. Dibuat terutama untuk **HP Android landscape** (Samsung Galaxy A14) dan juga PC.
+
+Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC0), dan seluruh suara prosedural via Web Audio.
 
 > Live: [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app) · Dibuat oleh [@rnscuy](https://instagram.com/rnscuy)
 
 ## Fitur Utama
 
-- **Match ringkas 4v4** — kamu + 3 sekutu vs 4 bot musuh. Menang bila mencapai **40 kill** atau skor tertinggi saat **3 menit** habis.
-- **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung masuk layar penuh dan mengunci orientasi landscape (Android Chrome). Ada juga tombol fullscreen manual di sudut kanan atas sejak layar menu.
-- **Kontrol HP yang jelas** — joystick kiri untuk bergerak, geser layar untuk membidik (**tanpa** ikut menembak), tombol **FIRE** besar yang **bisa digeser untuk membidik sambil menembak**, plus tombol **LOMPAT** dan **RELOAD** terpisah. (Di PC: WASD + mouse, klik kiri tembak, Spasi lompat, R reload.)
-- **Flow lengkap tanpa reload halaman** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik match terakhir tersimpan di `localStorage`.
-- **Model GLB beranimasi** — bot memakai model robot low-poly `robot.glb` dengan warna tim biru/merah, animasi Idle, Running, Jump, dan Death.
-- **AI dengan pathfinding A*** — bot punya FOV, line-of-sight, reaction time, memori target, strafing, mencari medkit saat HP rendah, dan 3 level kesulitan (Mudah / Sedang / Sulit).
-- **Peta simetris berbasis data** — 3 lane dengan cover, barikade base, base pad biru/merah, dan 6 titik medkit yang di-render ke minimap.
-- **Combat** — hitscan terpadu untuk pemain & bot, **headshot ×2**, magazine 24 peluru + reload, spread saat bergerak/lompat, recoil, muzzle flash, tracer & impact pooling, spawn protection 2,5 detik, health bar bot saat terluka.
-- **Game feel** — hitmarker (putih / emas headshot / merah kill), popup `HEADSHOT` / `KILL` / `+35 HP`, arah serangan, vignette damage, killfeed, getaran HP (haptic), SFX Web Audio, tombol mute.
-- **Pengaturan tersimpan** — sensitivitas aim, volume, kualitas grafis (Auto / Tinggi / Hemat), kesulitan bot, getaran.
-- **Performa mobile** — kualitas grafis adaptif (auto menurunkan resolusi render bila FPS turun), geometry tembok di-merge, effects pooling, minimap 10 Hz, tanpa shadow map.
+- **Skor Attack 90 detik (FFA)** — kamu vs **5 bot** yang juga saling serang. Kill **+100**, headshot **+50**, dan **combo** (kill berikutnya dalam 4 detik) mengali skor hingga **×8**. Ada popup `DOUBLE KILL` / `RAMPAGE!`.
+- **Rank & rekor** — rank **S / A / B / C / D** dari total skor; rekor skor, rank, combo terbaik, dan statistik match terakhir tersimpan di `localStorage`; badge `NEW BEST!`.
+- **Power-up** — **Medkit** (+40 HP), **Overdrive** (fire rate ×1,75 selama 8 detik), **Shield** (+50 perisai selama 12 detik / sampai habis). HP juga regen otomatis setelah 3,5 detik tanpa kena damage.
+- **Dash** — burst cepat ke arah gerak/gerak maju dengan cooldown 1,7 detik, lengkap dengan FOV kick dan indikator cooldown di tombol.
+- **Kontrol HP nyaman** — joystick kiri, tombol **FIRE** besar (tahan + **geser untuk membidik sambil menembak**), **DASH**, **LOMPAT**; area bidik layar terpisah. Tanpa reload/ammo, tanpa tombol berlebih.
+- **Layout tombol bisa diedit & dibagikan** — di **Pengaturan → Atur Layout Tombol**: geser posisi FIRE/DASH/LOMPAT/joystick, atur ukuran, **RESET**, **UNDUH TEMPLATE** (`myfps-layout-YYYYMMDD.json`), dan **UPLOAD** template layout dari orang lain. Tersimpan otomatis di perangkat.
+- **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung fullscreen + orientasi landscape (Android Chrome); tombol fullscreen manual selalu ada di sudut kanan atas. Di portrait muncul overlay "Putar HP ke Landscape" dan pertandingan auto-pause.
+- **Retro neon arcade** — arena kecil 68×48 dengan lantai grid neon, tembok ungu/biru/pink berstrip neon, robot GLB berwarna magenta, font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
+- **Flow tanpa reload** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik tersimpan.
+- **Performa untuk HP** — tanpa `backdrop-filter`, Auto tanpa MSAA + pixel ratio adaptif (mulai 0,92×, turun cepat bila FPS < 46), model GLB dipruning, tembok di-merge, pickup 1 draw call per item, tracer/impact pooling, minimap 10 Hz, FPS meter opsional (`Pengaturan → Tampilkan FPS` atau `?debug=1`).
 
-## Aturan Match
+## Aturan & Skor
 
 | Item | Nilai |
 | --- | --- |
-| Format | 4v4 (pemain + 3 sekutu vs 4 bot) |
-| Durasi | 3 menit |
-| Target menang | 40 kill |
-| HP | 100 |
-| Damage | 25 (headshot ×2 = 50) |
-| Magazine | 24 peluru · reload 1,15 detik |
-| Respawn | 3 detik + spawn protection 2,5 detik |
-| Medkit | +35 HP, muncul lagi setelah 12 detik |
+| Mode | Skor Attack FFA: pemain vs 5 bot (semua saling serang) |
+| Durasi | 90 detik |
+| HP | 100 · regen +16/detik setelah 3,5 detik tanpa damage |
+| Damage | 34 (3 tembakan badan) · headshot ×2 = 68 (2 tembakan) |
+| Fire rate | 150 ms · tanpa ammo/reload |
+| Skor kill | +100 (body) / +150 (headshot), dikali combo (×1–×8) |
+| Combo | Kill berikutnya dalam 4 detik; reset saat mati / waktu habis |
+| Respawn | pemain 1,6 detik · bot 2 detik · spawn protection 1,5 detik |
+| Power-up | Medkit +40 HP (respawn 12 dtk) · Overdrive 8 dtk / ×1,75 fire rate (respawn 16 dtk) · Shield 50 HP / 12 dtk (respawn 16 dtk) |
+| Dash | kecepatan 27 selama 0,16 dtk · cooldown 1,7 dtk |
+| Rank | S ≥ 6.500 · A ≥ 4.200 · B ≥ 2.500 · C ≥ 1.200 · D < 1.200 |
 
 ## Kontrol
 
-| Platform | Bergerak | Bidik | Tembak | Lompat | Reload |
+| Platform | Bergerak | Bidik | Tembak | Dash | Lompat |
 | --- | --- | --- | --- | --- | --- |
-| **HP Landscape** | Joystick kiri | Geser layar (area bidik) atau geser di tombol **FIRE** | Tahan tombol **FIRE** | **LOMPAT** | **RELOAD** |
-| **PC** | `W` `A` `S` `D` | Mouse (klik kanan layar untuk mengunci kursor) | Klik kiri | `Spasi` | `R` |
+| **HP Landscape** | Joystick kiri | Geser layar **atau** geser di tombol FIRE | Tahan **FIRE** | **DASH** | **LOMPAT** |
+| **PC** | `W` `A` `S` `D` | Mouse (klik kiri layar untuk lock kursor) | Klik kiri | `Shift` | `Spasi` |
 
-Tombol di sudut kanan atas: **⏸ Jeda**, **suara (mute)**, **layar penuh**. Di HP portrait akan muncul layar "Putar HP ke landscape"; pertandingan otomatis dijeda bila HP diputar ke portrait.
+Tombol kanan atas: **⏸ Jeda** (saat main), **suara (mute)**, **layar penuh**. Posisi & ukuran tombol sentuh bisa diubah di **Pengaturan → Atur Layout Tombol**.
 
-## Menjalankan Secara Lokal
+### Template Layout Tombol
+
+1. Buka **Pengaturan → ATUR LAYOUT TOMBOL**.
+2. Geser tombol untuk memindahkan; ketuk tombol untuk memilih lalu atur **ukuran** dengan slider / tombol − +.
+3. **UNDUH TEMPLATE** → tersimpan sebagai `myfps-layout-YYYYMMDD.json`.
+4. Bagikan file ke teman; di perangkat lain buka editor → **UPLOAD** → pilih file tersebut. Layout langsung diterapkan & tersimpan.
+5. **RESET** mengembalikan ke layout default.
+
+## Menjalankan Lokal
 
 Butuh Node.js ≥ 20.19.
 
 ```bash
 npm install
-npm run dev        # server pengembangan (bisa diakses dari HP di jaringan yang sama)
-npm run build      # build produksi ke folder dist/
-npm run preview    # menyajikan hasil build di http://localhost:4173
+npm run dev        # dev server (bisa diakses dari HP di jaringan yang sama)
+npm run build      # build produksi ke dist/
+npm run preview    # sajikan hasil build di http://localhost:4173
 ```
 
-Atau buka langsung versi live di [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app).
+### Deploy
 
-### Deploy ke Vercel
-
-Repo terhubung ke Vercel; setiap push ke branch `main` otomatis build (`npm run build`) dan deploy ke [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app). Konfigurasi build ada di `vercel.json`.
+Push ke branch `main` → Vercel otomatis menjalankan `npm run build` (`vercel.json`) dan deploy ke [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app).
 
 ## Struktur Proyek
 
 ```
 my-fps/
-├── index.html                 # shell UI: layar, HUD, tombol
-├── package.json               # Vite + three + font Rajdhani
+├── index.html                    # shell UI: menu, HUD, modal, layout editor
+├── package.json / package-lock.json
 ├── vite.config.js
-├── vercel.json                # buildCommand + outputDirectory
+├── vercel.json
 ├── public/
 │   ├── favicon.svg
-│   └── models/robot.glb       # model bot GLB (CC0)
+│   └── models/robot.glb          # RobotExpressive (CC0), dipruning
 ├── src/
-│   ├── main.js                # bootstrap: renderer, asset, loop, handler UI
-│   ├── styles.css             # semua styling (menu, HUD, modal, kontrol sentuh)
+│   ├── main.js                   # bootstrap renderer, scene, asset, loop, handler UI
+│   ├── styles.css                # retro neon, HUD, kontrol, layout editor
 │   ├── core/
-│   │   ├── config.js          # tuning gameplay, kesulitan, default settings
-│   │   ├── storage.js         # localStorage (settings & statistik)
-│   │   ├── audio.js           # SFX prosedural Web Audio
-│   │   ├── input.js           # keyboard/mouse + joystick, drag aim, tombol sentuh
-│   │   └── fullscreen.js      # requestFullscreen + orientation lock
+│   │   ├── config.js             # tuning Skor Attack, power-up, rank, difficulty
+│   │   ├── storage.js            # localStorage settings, stats, rekor
+│   │   ├── controlsLayout.js     # layout default, simpan/muat, apply, export/import JSON
+│   │   ├── audio.js              # SFX prosedural Web Audio
+│   │   ├── input.js              # keyboard/mouse + joystick, drag aim, FIRE/DASH/LOMPAT
+│   │   └── fullscreen.js         # requestFullscreen + orientation lock
 │   ├── game/
-│   │   ├── Game.js            # state machine, match loop, hitscan, respawn, skor
-│   │   ├── combatant.js       # data petarung + health bar sprite
-│   │   ├── models.js          # load & clone GLB, pewarnaan tim, animasi
-│   │   ├── mapData.js         # definisi map, spawn, pickup (data-driven)
-│   │   ├── world.js           # bangun arena, collision, raycast, minimap base
-│   │   ├── effects.js         # pool tracer & impact
-│   │   └── viewmodel.js       # senjata first-person + recoil/reload/muzzle flash
+│   │   ├── Game.js               # state machine, Skor Attack, combo, power-up, dash
+│   │   ├── combatant.js          # data petarung FFA + health bar sprite
+│   │   ├── models.js             # load & clone GLB, warna magenta, animasi
+│   │   ├── mapData.js            # arena retro 68×48, spawn, titik power-up
+│   │   ├── world.js              # arena neon, collision, raycast, minimap base
+│   │   ├── effects.js            # pool tracer & impact
+│   │   └── viewmodel.js          # senjata first-person + recoil/muzzle flash/overdrive
 │   ├── ai/
-│   │   ├── navigation.js      # grid + A* pathfinding
-│   │   └── ai.js              # FOV, LOS, reaction, combat, strafe, heal, patrol
+│   │   ├── navigation.js         # grid + A* pathfinding
+│   │   └── ai.js                 # FOV, LOS, reaction, combat, strafe, cari medkit
 │   └── ui/
-│       ├── ui.js              # manajemen layar, HUD, hasil, toast
-│       └── minimap.js         # render minimap 10 Hz
+│       ├── ui.js                 # layar, HUD skor/combo/buff, hasil, FPS meter
+│       ├── minimap.js            # minimap 10 Hz
+│       └── layoutEditor.js       # editor posisi/ukuran tombol + upload/download template
 └── docs/
     ├── CHANGELOG.md
     ├── GAME_DESIGN.md
@@ -100,7 +112,7 @@ my-fps/
 
 ## Kredit & Lisensi
 
-- Model bot: **RobotExpressive** oleh [Quaternius](https://quaternius.com) (CC0), diambil dari contoh resmi three.js.
-- Font UI: **Rajdhani** (SIL Open Font License) via `@fontsource/rajdhani`.
+- Model bot: **RobotExpressive** oleh [Quaternius](https://quaternius.com) (CC0), dari contoh resmi three.js.
+- Font: **Rajdhani** & **Press Start 2P** (SIL Open Font License) via `@fontsource`.
 - Library: [Three.js](https://threejs.org/) (MIT), [Vite](https://vite.dev/) (MIT).
-- Kode game: dibuat oleh pemilik repo. Belum ada lisensi terbuka eksplisit — hubungi pemilik repo untuk penggunaan ulang.
+- Kode game: milik pemilik repo. Belum ada lisensi terbuka eksplisit — hubungi pemilik repo untuk penggunaan ulang.

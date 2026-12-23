@@ -1,101 +1,85 @@
 // ============================================================================
-// Definisi map arena — simetris antara tim biru (z+) dan merah (z−).
-// Semua tembok berbasis data: mudah diubah tanpa menyentuh kode dunia.
+// Map arena retro arcade — kecil, simetris, cepat untuk Skor Attack FFA.
+// Semua berbasis data: ubah angka di sini tanpa menyentuh kode dunia.
 // ============================================================================
 
-const W = (x, z, w, d, h, kind = 'wall') => ({ x, z, w, d, h, kind });
+const W = (x, z, w, d, h, kind = 'cover') => ({ x, z, w, d, h, kind });
 
 export const MAP = {
-  halfW: 50,
-  halfD: 36,
-  bounds: { minX: -50, maxX: 50, minZ: -36, maxZ: 36 },
+  halfW: 34,
+  halfD: 24,
+  bounds: { minX: -34, maxX: 34, minZ: -24, maxZ: 24 },
   walls: [
-    // Dinding batas arena
-    W(0, -37, 104, 2, 5, 'boundary'),
-    W(0, 37, 104, 2, 5, 'boundary'),
-    W(-51, 0, 2, 76, 5, 'boundary'),
-    W(51, 0, 2, 76, 5, 'boundary'),
+    // Dinding batas arena (68 × 48)
+    W(0, -25, 72, 2, 5, 'boundary'),
+    W(0, 25, 72, 2, 5, 'boundary'),
+    W(-35, 0, 2, 52, 5, 'boundary'),
+    W(35, 0, 2, 52, 5, 'boundary'),
 
-    // Pemisah lane tengah
-    W(-6, 0, 1.8, 14, 3.2, 'cover'),
-    W(6, 0, 1.8, 14, 3.2, 'cover'),
-    W(0, 0, 2.4, 2.4, 2.2, 'crate'),
+    // Pilar tengah
+    W(0, 0, 4, 4, 3.0, 'pillar'),
 
-    // Cover tengah-depan (kiri & kanan, utara & selatan)
-    W(-15, 17, 8, 1.8, 2.6, 'cover'),
-    W(15, 17, 8, 1.8, 2.6, 'cover'),
-    W(-15, -17, 8, 1.8, 2.6, 'cover'),
-    W(15, -17, 8, 1.8, 2.6, 'cover'),
+    // Kubus diagonal tengah
+    W(-8, 8, 2.6, 2.6, 2.2, 'crate'),
+    W(8, 8, 2.6, 2.6, 2.2, 'crate'),
+    W(-8, -8, 2.6, 2.6, 2.2, 'crate'),
+    W(8, -8, 2.6, 2.6, 2.2, 'crate'),
 
-    // Cover lane samping
-    W(-29, 10, 1.8, 8, 3.0, 'cover'),
-    W(-29, -10, 1.8, 8, 3.0, 'cover'),
-    W(29, 10, 1.8, 8, 3.0, 'cover'),
-    W(29, -10, 1.8, 8, 3.0, 'cover'),
+    // Cover horizontal kiri/kanan
+    W(-17, 7, 6, 1.8, 2.2, 'cover'),
+    W(17, 7, 6, 1.8, 2.2, 'cover'),
+    W(-17, -7, 6, 1.8, 2.2, 'cover'),
+    W(17, -7, 6, 1.8, 2.2, 'cover'),
 
-    // Blok sudut luar
-    W(-42, 20, 3.6, 3.6, 3.2, 'crate'),
-    W(-42, -20, 3.6, 3.6, 3.2, 'crate'),
-    W(42, 20, 3.6, 3.6, 3.2, 'crate'),
-    W(42, -20, 3.6, 3.6, 3.2, 'crate'),
+    // Dinding vertikal lane samping
+    W(-27, 0, 1.8, 9, 2.6, 'cover'),
+    W(27, 0, 1.8, 9, 2.6, 'cover'),
 
-    // Kotak kecil di dekat tengah
-    W(-12.5, 11, 2.2, 2.2, 2.2, 'crate'),
-    W(12.5, 11, 2.2, 2.2, 2.2, 'crate'),
-    W(-12.5, -11, 2.2, 2.2, 2.2, 'crate'),
-    W(12.5, -11, 2.2, 2.2, 2.2, 'crate'),
-
-    // Barikade depan base (celah tengah 28 unit + celah samping)
-    W(-21, 24, 14, 1.8, 2.6, 'base-blue'),
-    W(21, 24, 14, 1.8, 2.6, 'base-blue'),
-    W(-21, -24, 14, 1.8, 2.6, 'base-red'),
-    W(21, -24, 14, 1.8, 2.6, 'base-red'),
+    // Cover depan-belakang
+    W(-10, 17, 4, 1.8, 2.2, 'crate'),
+    W(10, 17, 4, 1.8, 2.2, 'crate'),
+    W(-10, -17, 4, 1.8, 2.2, 'crate'),
+    W(10, -17, 4, 1.8, 2.2, 'crate'),
   ],
   pickups: [
-    { x: 0, z: 15 },
-    { x: 0, z: -15 },
-    { x: -38, z: 0 },
-    { x: 38, z: 0 },
-    { x: -20, z: 0 },
-    { x: 20, z: 0 },
+    // medkit (+40 HP)
+    { x: 0, z: 15, type: 'medkit' },
+    { x: 0, z: -15, type: 'medkit' },
+    { x: -22, z: 0, type: 'medkit' },
+    { x: 22, z: 0, type: 'medkit' },
+    // overdrive (fire rate ×1.75, 8 dtk)
+    { x: -20, z: -16, type: 'overdrive' },
+    { x: 20, z: 16, type: 'overdrive' },
+    // shield (+50 overshield, 12 dtk)
+    { x: 20, z: -16, type: 'shield' },
+    { x: -20, z: 16, type: 'shield' },
   ],
-  // Spawn tengah-belakang untuk pemain; sekutu di sisi kiri/kanan agar tidak
-  // menghalangi pandangan saat countdown.
-  spawns: {
-    blue: [
-      { x: 0, z: 33 },
-      { x: -14, z: 31 },
-      { x: 14, z: 31 },
-      { x: -22, z: 30 },
-      { x: 22, z: 30 },
-    ],
-    red: [
-      { x: 0, z: -33 },
-      { x: -14, z: -31 },
-      { x: 14, z: -31 },
-      { x: -22, z: -30 },
-      { x: 22, z: -30 },
-    ],
-  },
-  basePads: {
-    blue: { x: 0, z: 30, w: 28, d: 8, color: 0x38bdf8 },
-    red: { x: 0, z: -30, w: 28, d: 8, color: 0xfb7185 },
-  },
+  // Titik spawn FFA (jarak aman dari tembok & pickup)
+  spawns: [
+    { x: 0, z: 20 },
+    { x: 0, z: -20 },
+    { x: -29, z: 19 },
+    { x: 29, z: 19 },
+    { x: -29, z: -19 },
+    { x: 29, z: -19 },
+    { x: -21, z: 12 },
+    { x: 21, z: 12 },
+    { x: -21, z: -12 },
+    { x: 21, z: -12 },
+  ],
 };
 
 export const WALL_STYLE = {
-  boundary: { color: 0x1c2740, top: 0x2a3a5a },
-  wall: { color: 0x33445f, top: 0x455a7d },
-  cover: { color: 0x2f405c, top: 0x40557a },
-  crate: { color: 0x465a7a, top: 0x5b7398 },
-  'base-blue': { color: 0x1f4a6b, top: 0x2d6d9c },
-  'base-red': { color: 0x5c2737, top: 0x8a3a4f },
+  boundary: { color: 0x160d33, top: 0x22d3ee },
+  pillar: { color: 0x5b21b6, top: 0xfde047 },
+  crate: { color: 0x9d2b7a, top: 0xff8ad8 },
+  cover: { color: 0x263a8f, top: 0x38bdf8 },
 };
 
 export function wallColor(kind) {
-  return (WALL_STYLE[kind] || WALL_STYLE.wall).color;
+  return (WALL_STYLE[kind] || WALL_STYLE.cover).color;
 }
 
 export function wallTopColor(kind) {
-  return (WALL_STYLE[kind] || WALL_STYLE.wall).top;
+  return (WALL_STYLE[kind] || WALL_STYLE.cover).top;
 }

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#070c16" />
-  <meta name="description" content="MY FPS — arena shooter 4v4 melawan bot AI, cepat dimainkan di browser HP maupun PC." />
-  <title>MY FPS — Arena 4v4</title>
+  <meta name="theme-color" content="#0c0520" />
+  <meta name="description" content="MY FPS ARCADE — arena shooter retro Skor Attack: 90 detik, combo, power-up, dash, dan rekor skor." />
+  <title>MY FPS ARCADE — Skor Attack</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </head>
 <body>
@@ -19,24 +19,31 @@
     <div id="hud" class="hidden">
       <div id="hud-top">
         <div class="score-pill">
-          <span class="score-blue" id="score-blue">0</span>
-          <div class="timer-wrap">
-            <span id="match-timer">03:00</span>
-            <small id="match-target">TARGET 40 KILL</small>
+          <div class="score-main">
+            <small>SKOR</small>
+            <span id="score-value">0</span>
           </div>
-          <span class="score-red" id="score-red">0</span>
+          <div class="timer-wrap">
+            <span id="match-timer">01:30</span>
+            <small>WAKTU</small>
+          </div>
         </div>
+        <div id="combo-pill" class="hidden">
+          <span id="combo-text">COMBO ×2</span>
+          <div class="combo-track"><i id="combo-fill"></i></div>
+        </div>
+        <div id="spawn-protect" class="hidden">KEBAL <b id="spawn-protect-sec">1.5</b>s</div>
       </div>
 
       <div id="hud-left">
         <div class="panel hp-panel">
           <div class="hp-row"><span>HP</span><b id="hp-value">100</b></div>
           <div class="hp-track"><div id="hp-fill"></div></div>
-          <div id="kda-line">K <b id="stat-k">0</b> · D <b id="stat-d">0</b> · A <b id="stat-a">0</b></div>
+          <div id="kda-line">KILL <b id="stat-k">0</b> · MATI <b id="stat-d">0</b></div>
         </div>
-        <div class="panel ammo-panel">
-          <span id="ammo-value">24</span><span class="ammo-sep">/</span><span id="ammo-max">24</span>
-          <small id="ammo-label">AMMO</small>
+        <div id="buffs">
+          <span class="buff overdrive hidden" id="buff-overdrive">OVERDRIVE <b id="buff-overdrive-sec">8.0</b>s</span>
+          <span class="buff shield hidden" id="buff-shield">SHIELD <b id="buff-shield-val">50</b></span>
         </div>
         <div id="killfeed"></div>
       </div>
@@ -48,25 +55,29 @@
       </div>
       <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="shot-feedback"></div>
-      <div id="reload-hint" class="hidden"><span>RELOADING</span><div class="reload-track"><div id="reload-fill"></div></div></div>
-      <div id="spawn-protect" class="hidden">SPAWN PROTECT <b id="spawn-protect-sec">2.5</b>s</div>
+      <div id="score-popup"></div>
       <div id="damage-arrows"></div>
 
       <div id="death-overlay" class="hidden">
-        <div class="death-title">KAMU TEWAS</div>
-        <div class="death-sub">Respawn dalam <b id="respawn-count">3</b></div>
+        <div class="death-title">TEWAS</div>
+        <div class="death-sub">Respawn dalam <b id="respawn-count">2</b></div>
       </div>
+    </div>
 
-      <div id="touch-controls">
-        <div id="joystick-zone">
-          <div id="joystick-base"><div id="joystick-stick"></div></div>
-        </div>
-        <button class="tbtn" id="btn-fire" aria-label="Tembak — tahan dan geser untuk membidik">
-          <span>FIRE</span><small>geser untuk bidik</small>
-        </button>
-        <button class="tbtn" id="btn-jump" aria-label="Lompat"><span>LOMPAT</span></button>
-        <button class="tbtn" id="btn-reload" aria-label="Isi ulang"><span>RELOAD</span></button>
+    <!-- ================= TOUCH CONTROLS ================= -->
+    <div id="touch-controls">
+      <div id="joystick-zone">
+        <div id="joystick-base"><div id="joystick-stick"></div></div>
       </div>
+      <button class="tbtn" id="btn-fire" aria-label="Tembak — tahan dan geser untuk membidik">
+        <span>FIRE</span><small>geser = bidik</small>
+      </button>
+      <button class="tbtn" id="btn-dash" aria-label="Dash">
+        <span>DASH</span><small id="dash-state">SIAP</small>
+      </button>
+      <button class="tbtn" id="btn-jump" aria-label="Lompat">
+        <span>LOMPAT</span>
+      </button>
     </div>
 
     <!-- ================= UTILITY BAR ================= -->
@@ -84,13 +95,15 @@
       </button>
     </div>
 
-    <!-- ================= COUNTDOWN ================= -->
+    <!-- ================= COUNTDOWN & FPS ================= -->
     <div id="countdown" class="hidden"><span id="countdown-text">3</span></div>
+    <div id="fps-meter" class="hidden">-- FPS</div>
 
     <!-- ================= SCREENS ================= -->
     <section class="screen active" id="screen-loading">
       <div class="loading-box">
         <div class="brand-mark">MY<span>FPS</span></div>
+        <div class="sub-mark">ARCADE</div>
         <div class="loader"><div class="loader-bar" id="loader-bar"></div></div>
         <div class="loading-text" id="loading-text">Menyiapkan arena…</div>
       </div>
@@ -98,9 +111,9 @@
 
     <section class="screen menu-screen" id="screen-menu">
       <div class="menu-panel">
-        <div class="eyebrow">ARENA 4v4 · 3 MENIT · 40 KILL</div>
+        <div class="eyebrow">ARCADE · SKOR ATTACK · 90 DETIK</div>
         <h1 class="brand">MY<span>FPS</span></h1>
-        <p class="tagline">Arena shooter cepat di browser. Rebut kontrol peta, kumpulkan kill, dan bawa timmu menang.</p>
+        <p class="tagline">Arena retro cepat: lari, dash, tembak bot, sambung combo, dan pecahkan rekor skormu.</p>
 
         <div class="menu-difficulty">
           <span class="mini-label">KESULITAN BOT</span>
@@ -122,12 +135,13 @@
           <button class="btn btn-ghost" id="btn-settings">PENGATURAN</button>
         </div>
 
-        <div class="last-match hidden" id="last-match">
-          <span class="mini-label">MATCH TERAKHIR</span>
-          <span id="last-match-text">—</span>
+        <div class="best-stats" id="best-stats">
+          <div class="best-item"><span class="mini-label">REKOR SKOR</span><b id="best-score">0</b></div>
+          <div class="best-item"><span class="mini-label">RANK</span><b id="best-rank" class="rank-chip">-</b></div>
+          <div class="best-item"><span class="mini-label">COMBO</span><b id="best-combo">×0</b></div>
         </div>
       </div>
-      <div class="menu-footer">MY FPS v2.0.1 · dibuat oleh <a href="https://instagram.com/rnscuy" target="_blank" rel="noopener">@rnscuy</a></div>
+      <div class="menu-footer">MY FPS v3.0 ARCADE · dibuat oleh <a href="https://instagram.com/rnscuy" target="_blank" rel="noopener">@rnscuy</a></div>
     </section>
 
     <section class="screen modal-screen" id="screen-howto">
@@ -142,10 +156,11 @@
             <h3>HP LANDSCAPE</h3>
             <ul>
               <li><b>Joystick kiri</b> — bergerak</li>
-              <li><b>Geser layar</b> — membidik (tanpa menembak)</li>
-              <li><b>FIRE</b> — tahan untuk menembak; <b>geser di tombol FIRE</b> untuk membidik sambil menembak</li>
+              <li><b>Geser layar</b> atau <b>geser di FIRE</b> — membidik</li>
+              <li><b>FIRE</b> — tahan untuk menembak terus (tanpa reload)</li>
+              <li><b>DASH</b> — lompat cepat ke arah gerak (cooldown 1,7 dtk)</li>
               <li><b>LOMPAT</b> — lompat</li>
-              <li><b>RELOAD</b> — isi ulang peluru</li>
+              <li>Posisi & ukuran tombol bisa diatur di <b>Pengaturan → Atur Layout Tombol</b></li>
             </ul>
           </div>
           <div class="howto-card">
@@ -154,18 +169,18 @@
               <li><b>W A S D</b> — bergerak</li>
               <li><b>Mouse</b> — membidik</li>
               <li><b>Klik kiri</b> — menembak</li>
+              <li><b>Shift</b> — dash</li>
               <li><b>Spasi</b> — lompat</li>
-              <li><b>R</b> — reload</li>
             </ul>
           </div>
           <div class="howto-card">
-            <h3>ATURAN</h3>
+            <h3>SKOR & POWER-UP</h3>
             <ul>
-              <li>Tim Biru (kamu + 3 sekutu) vs Tim Merah (4 bot)</li>
-              <li>Menang bila mencapai <b>40 kill</b> atau skor tertinggi saat waktu <b>3 menit</b> habis</li>
-              <li><b>Headshot</b> = damage 2×</li>
-              <li>Kotak hijau memulihkan <b>+35 HP</b></li>
-              <li>Respawn 3 detik + spawn protect 2,5 detik</li>
+              <li><b>90 detik</b> FFA vs 5 bot — semua saling serang</li>
+              <li>Kill <b>+100</b>, headshot <b>+50</b>; combo dalam 4 dtk mengali skor (maks ×8)</li>
+              <li>HP regen otomatis setelah 3,5 dtk tanpa kena damage</li>
+              <li><b>Medkit</b> +40 HP · <b>Overdrive</b> tembak ×1,75 (8 dtk) · <b>Shield</b> +50 perisai (12 dtk)</li>
+              <li>Rank <b>S / A / B / C / D</b> dari total skor · rekor tersimpan otomatis</li>
             </ul>
           </div>
         </div>
@@ -212,6 +227,12 @@
           <input type="checkbox" id="set-haptics" checked />
           <span class="switch"></span>
         </label>
+        <label class="setting-row setting-toggle">
+          <span>Tampilkan FPS</span>
+          <input type="checkbox" id="set-showfps" />
+          <span class="switch"></span>
+        </label>
+        <button class="btn btn-ghost layout-open-btn" id="btn-open-layout">ATUR LAYOUT TOMBOL</button>
         <button class="btn btn-primary" data-close="settings">SELESAI</button>
       </div>
     </section>
@@ -230,21 +251,48 @@
 
     <section class="screen modal-screen" id="screen-results">
       <div class="modal-card results-card">
-        <div class="eyebrow" id="results-eyebrow">PERTANDINGAN SELESAI</div>
-        <h2 id="results-title">KEMENANGAN</h2>
-        <div class="results-score">
-          <span class="score-blue" id="results-blue">0</span>
-          <span class="results-sep">—</span>
-          <span class="score-red" id="results-red">0</span>
+        <div class="eyebrow" id="results-eyebrow">WAKTU HABIS</div>
+        <h2 id="results-title">SKOR ATTACK</h2>
+        <div class="results-main">
+          <div class="rank-badge" id="results-rank">A</div>
+          <div class="results-score-col">
+            <div class="mini-label">TOTAL SKOR</div>
+            <div class="results-score-big" id="results-score">0</div>
+            <div class="results-best hidden" id="results-best">★ NEW BEST! ★</div>
+          </div>
         </div>
+        <div class="results-stats" id="results-stats"></div>
         <div class="results-meta" id="results-meta"></div>
-        <div class="results-table-wrap">
-          <table class="results-table" id="results-table"></table>
-        </div>
         <div class="results-actions">
           <button class="btn btn-primary" id="btn-rematch">MAIN LAGI</button>
           <button class="btn btn-ghost" id="btn-menu">MENU UTAMA</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= LAYOUT EDITOR ================= -->
+    <div id="layout-backdrop"></div>
+    <section id="screen-layout">
+      <div class="editor-top">
+        <div>
+          <div class="eyebrow">LAYOUT KONTROL</div>
+          <h2>ATUR TOMBOL</h2>
+        </div>
+        <div class="editor-actions">
+          <button class="btn btn-ghost btn-sm" id="layout-reset">RESET</button>
+          <button class="btn btn-ghost btn-sm" id="layout-upload">UPLOAD</button>
+          <input type="file" id="layout-file" accept=".json,application/json" hidden />
+          <button class="btn btn-ghost btn-sm" id="layout-download">UNDUH TEMPLATE</button>
+          <button class="btn btn-primary btn-sm" id="layout-done">SELESAI</button>
+        </div>
+      </div>
+      <div class="editor-hint">Geser tombol untuk memindahkan · ketuk tombol untuk memilih, lalu atur ukurannya</div>
+      <div class="editor-size">
+        <span id="layout-selected-label">FIRE</span>
+        <button class="icon-btn" id="layout-smaller" aria-label="Perkecil">−</button>
+        <input type="range" id="layout-scale" min="70" max="145" step="5" value="100" />
+        <button class="icon-btn" id="layout-larger" aria-label="Perbesar">+</button>
+        <output id="layout-scale-out">100%</output>
       </div>
     </section>
 
@@ -253,7 +301,7 @@
         <svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="51" r="2" fill="currentColor"/><path d="M8 26a26 26 0 0 1 9-15M56 38a26 26 0 0 1-9 15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M17 9l-1 9 9-2M47 55l1-9-9 2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
       <div class="rotate-title">PUTAR HP KE LANDSCAPE</div>
-      <div class="rotate-sub">MY FPS dibuat untuk dimainkan dalam posisi mendatar.</div>
+      <div class="rotate-sub">MY FPS ARCADE dibuat untuk dimainkan dalam posisi mendatar.</div>
     </div>
 
     <div id="toast"></div>

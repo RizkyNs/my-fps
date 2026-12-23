@@ -1,6 +1,6 @@
 // ============================================================================
-// Input: keyboard + mouse (pointer lock) dan kontrol sentuh (joystick, drag aim,
-// tombol FIRE / LOMPAT / RELOAD terpisah).
+// Input: keyboard + mouse (pointer lock) dan kontrol sentuh:
+// joystick, drag aim, FIRE (bisa digeser untuk bidik), DASH, LOMPAT.
 // ============================================================================
 
 export class Input {
@@ -15,15 +15,17 @@ export class Input {
     this.firing = false;
     this.lookDX = 0;
     this.lookDY = 0;
-    this.moveX = 0; // joystick -1..1 (kanan +)
-    this.moveY = 0; // joystick -1..1 (atas -)
+    this.moveX = 0;
+    this.moveY = 0;
     this.jumpQueued = false;
-    this.reloadQueued = false;
+    this.dashQueued = false;
     this.locked = false;
     this.enabled = false;
 
-    // pointer sentuh
     this._joyId = null;
+    this._joyCX = 0;
+    this._joyCY = 0;
+    this._joyRadius = 40;
     this._lookId = null;
     this._lookLastX = 0;
     this._lookLastY = 0;
@@ -38,7 +40,7 @@ export class Input {
       lookZone: document.getElementById('look-zone'),
       btnFire: document.getElementById('btn-fire'),
       btnJump: document.getElementById('btn-jump'),
-      btnReload: document.getElementById('btn-reload'),
+      btnDash: document.getElementById('btn-dash'),
     };
 
     this._bindTouch();
@@ -49,20 +51,17 @@ export class Input {
   // Touch
   // -------------------------------------------------------------------------
   _bindTouch() {
-    const { joystickZone, joystickBase, joystickStick, lookZone, btnFire, btnJump, btnReload } = this.el;
+    const { joystickZone, joystickBase, joystickStick, lookZone, btnFire, btnJump, btnDash } = this.el;
 
-    const joyRadius = 40;
     const updateJoy = (e) => {
-      const rect = joystickBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      let dx = e.clientX - cx;
-      let dy = e.clientY - cy;
+      let dx = e.clientX - this._joyCX;
+      let dy = e.clientY - this._joyCY;
       const dist = Math.hypot(dx, dy);
-      if (dist > joyRadius) { dx = (dx / dist) * joyRadius; dy = (dy / dist) * joyRadius; }
+      const maxR = this._joyRadius;
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
       joystickStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      this.moveX = dx / joyRadius;
-      this.moveY = dy / joyRadius;
+      this.moveX = dx / maxR;
+      this.moveY = dy / maxR;
     };
     const resetJoy = () => {
       this._joyId = null;
@@ -75,6 +74,11 @@ export class Input {
       if (!this.enabled) return;
       e.preventDefault();
       this._joyId = e.pointerId;
+      // Ukur posisi & radius sekali saat sentuhan mulai (hemat layout read).
+      const rect = joystickBase.getBoundingClientRect();
+      this._joyCX = rect.left + rect.width / 2;
+      this._joyCY = rect.top + rect.height / 2;
+      this._joyRadius = rect.width * 0.38;
       try { joystickZone.setPointerCapture(e.pointerId); } catch { /* */ }
       updateJoy(e);
     });
@@ -88,7 +92,7 @@ export class Input {
     joystickZone.addEventListener('pointercancel', joyEnd);
     joystickZone.addEventListener('lostpointercapture', joyEnd);
 
-    // Area bidik: drag di mana saja pada layar (di luar tombol) → aim, TANPA menembak.
+    // Area bidik: drag di mana saja pada layar (di luar tombol) → aim, tanpa menembak.
     lookZone.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
       e.preventDefault();
@@ -110,8 +114,7 @@ export class Input {
     lookZone.addEventListener('pointercancel', lookEnd);
     lookZone.addEventListener('lostpointercapture', lookEnd);
 
-    // Tombol FIRE terpisah: tahan untuk menembak, DAN geser di tombol ini
-    // untuk membidik sambil menembak (satu jempol kanan, tanpa pindah jari).
+    // Tombol FIRE: tahan untuk menembak + geser untuk membidik sambil menembak.
     const fireDown = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -157,22 +160,21 @@ export class Input {
       el.addEventListener('lostpointercapture', up);
     };
     tapButton(btnJump, () => { this.jumpQueued = true; });
-    tapButton(btnReload, () => { this.reloadQueued = true; });
+    tapButton(btnDash, () => { this.dashQueued = true; });
   }
 
   // -------------------------------------------------------------------------
   // Desktop (keyboard + mouse pointer lock)
   // -------------------------------------------------------------------------
   _bindDesktop() {
+    const gameKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'];
     document.addEventListener('keydown', (e) => {
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyR'].includes(e.code)) {
-        if (this.enabled) e.preventDefault();
-      }
+      if (gameKeys.includes(e.code) && this.enabled) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
       if (!this.enabled) return;
       if (e.code === 'Space') this.jumpQueued = true;
-      if (e.code === 'KeyR') this.reloadQueued = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.dashQueued = true;
     });
     document.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
@@ -239,16 +241,16 @@ export class Input {
     this.moveX = 0;
     this.moveY = 0;
     this.jumpQueued = false;
-    this.reloadQueued = false;
+    this.dashQueued = false;
     this._joyId = null;
     this._lookId = null;
     this._fireId = null;
     this._fireLastX = 0;
     this._fireLastY = 0;
-    this.el.joystickStick.style.transform = 'translate(-50%, -50%)';
-    this.el.btnFire.classList.remove('held');
-    this.el.btnJump.classList.remove('held');
-    this.el.btnReload.classList.remove('held');
+    if (this.el.joystickStick) this.el.joystickStick.style.transform = 'translate(-50%, -50%)';
+    this.el.btnFire?.classList.remove('held');
+    this.el.btnJump?.classList.remove('held');
+    this.el.btnDash?.classList.remove('held');
   }
 
   consumeLook() {
@@ -265,9 +267,9 @@ export class Input {
     return v;
   }
 
-  consumeReload() {
-    const v = this.reloadQueued;
-    this.reloadQueued = false;
+  consumeDash() {
+    const v = this.dashQueued;
+    this.dashQueued = false;
     return v;
   }
 

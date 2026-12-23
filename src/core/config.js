@@ -1,52 +1,53 @@
 // ============================================================================
-// Konfigurasi gameplay — ubah angka di sini untuk tuning cepat.
+// Konfigurasi gameplay — Skor Attack retro arcade (v3.0)
 // ============================================================================
 
 export const TEAM_BLUE = 'blue';
 export const TEAM_RED = 'red';
 
 export const CONFIG = {
-  // Pertandingan ringkas: 4v4, 3 menit atau 40 kill.
-  teamSize: 4,             // pemain + 3 sekutu vs 4 musuh
-  matchDuration: 180,      // detik
-  killTarget: 40,
-  respawnTime: 3,          // detik
-  spawnProtection: 2.5,    // detik kebal setelah respawn
+  // ---- mode: SKOR ATTACK (FFA vs bot, 90 detik) ----
+  mode: 'score-attack',
+  matchDuration: 90,        // detik
+  respawnTime: 1.6,         // detik (pemain)
+  botRespawnTime: 2.0,      // detik (bot)
+  spawnProtection: 1.5,     // detik kebal setelah respawn
+  botCount: 5,              // 5 bot FFA (semua saling serang)
   maxHealth: 100,
-  pickupHeal: 35,
-  pickupRespawn: 12,       // detik
+  regenDelay: 3.5,          // detik tanpa damage sebelum HP regen
+  regenRate: 16,            // HP per detik
+  maxShield: 50,
 
   weapon: {
-    damage: 25,
-    headshotMultiplier: 2,
-    fireRate: 140,         // ms antar tembakan pemain
+    damage: 34,             // 3 tembakan badan untuk kill
+    headshotMultiplier: 2,  // 2 headshot = kill
+    fireRate: 150,          // ms (tanpa ammo / reload)
     range: 85,
-    magazine: 24,
-    reloadTime: 1.15,
-    spreadBase: 0.0022,
-    spreadMove: 0.012,
-    spreadAir: 0.028,
-    recoil: 0.012,         // radian kick kamera per tembakan
+    spreadBase: 0.0018,
+    spreadMove: 0.008,
+    spreadAir: 0.022,
+    recoil: 0.011,
   },
 
   player: {
-    speed: 9.2,
-    accel: 58,
-    damping: 11,
-    jumpSpeed: 7.2,
-    gravity: 21,
+    speed: 11.0,
+    damping: 22,            // responsif, hampir tanpa delay
+    jumpSpeed: 7.6,
+    gravity: 22,
     eyeHeight: 2.25,
     radius: 0.7,
-    maxFall: -25,
+    dashSpeed: 27,
+    dashDuration: 0.16,
+    dashCooldown: 1.7,
   },
 
   bot: {
-    speed: 5.7,
+    speed: 6.2,
     radius: 0.7,
     height: 2.7,
     eyeHeight: 2.1,
-    viewDistance: 82,
-    fov: 2.0,              // radian (~115°)
+    viewDistance: 70,
+    fov: 2.1,               // ~120°
   },
 
   // Sensitivitas bidik (radian per piksel CSS, sebelum pengali setting).
@@ -59,30 +60,51 @@ export const CONFIG = {
   bodySphere: { y: 1.15, r: 0.82 },
   headSphere: { y: 2.25, r: 0.44 },
 
+  // ---- skor & combo ----
+  score: {
+    kill: 100,
+    headshotBonus: 50,
+    comboWindow: 4.0,       // detik untuk melanjutkan combo
+    maxCombo: 8,
+    multiKillWindow: 1.6,   // DOUBLE KILL / RAMPAGE
+    ranks: [
+      { rank: 'S', min: 6500 },
+      { rank: 'A', min: 4200 },
+      { rank: 'B', min: 2500 },
+      { rank: 'C', min: 1200 },
+      { rank: 'D', min: 0 },
+    ],
+  },
+
+  // ---- power-up ----
+  powerups: {
+    medkit: { heal: 40, respawn: 12 },
+    overdrive: { duration: 8, fireRateMult: 1.75, respawn: 16 },
+    shield: { amount: 50, duration: 12, respawn: 16 },
+  },
+
   difficulty: {
     easy: {
-      label: 'Mudah', reaction: 0.72, spread: 0.075, shotGap: 720,
-      viewDistance: 62, damageMult: 0.75, strafeChance: 0.35, headAim: 0.08,
+      label: 'Mudah', reaction: 0.72, spread: 0.08, shotGap: 760,
+      viewDistance: 58, damageMult: 0.62, strafeChance: 0.3, headAim: 0.05,
     },
     normal: {
-      label: 'Sedang', reaction: 0.44, spread: 0.038, shotGap: 500,
-      viewDistance: 80, damageMult: 1, strafeChance: 0.55, headAim: 0.18,
+      label: 'Sedang', reaction: 0.44, spread: 0.042, shotGap: 540,
+      viewDistance: 70, damageMult: 0.8, strafeChance: 0.5, headAim: 0.14,
     },
     hard: {
-      label: 'Sulit', reaction: 0.26, spread: 0.02, shotGap: 380,
-      viewDistance: 95, damageMult: 1, strafeChance: 0.75, headAim: 0.32,
+      label: 'Sulit', reaction: 0.26, spread: 0.024, shotGap: 400,
+      viewDistance: 82, damageMult: 1.0, strafeChance: 0.7, headAim: 0.28,
     },
   },
 };
 
-export const BOT_NAMES = {
-  blue: ['Rekan 1', 'Rekan 2', 'Rekan 3'],
-  red: ['Musuh 1', 'Musuh 2', 'Musuh 3', 'Musuh 4'],
-};
+export const BOT_NAMES = ['BYTE', 'FLUX', 'NEON', 'RIOT', 'VOID'];
 
 export const STORAGE_KEYS = {
-  settings: 'myfps:settings:v2',
-  stats: 'myfps:stats:v2',
+  settings: 'myfps:settings:v3',
+  stats: 'myfps:stats:v3',
+  layout: 'myfps:layout:v1',
 };
 
 export const DEFAULT_SETTINGS = {
@@ -92,4 +114,5 @@ export const DEFAULT_SETTINGS = {
   quality: 'auto',      // auto | high | low
   difficulty: 'normal',
   haptics: true,
+  showFps: false,
 };

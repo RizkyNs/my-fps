@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { CONFIG, TEAM_BLUE } from '../core/config.js';
+import { CONFIG } from '../core/config.js';
 
 // ============================================================================
-// Bot AI: FOV + line-of-sight + reaction time + A* pathfinding + strafing.
+// Bot AI (FFA): FOV + line-of-sight + reaction time + A* + strafing.
+// Semua combatant dengan ffaId berbeda adalah musuh (termasuk sesama bot).
 // ============================================================================
 
 const _eye = new THREE.Vector3();
@@ -136,7 +137,7 @@ function updateVision(ctx, bot, ai, diff, now) {
   const entities = ctx.entities;
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i];
-    if (e.team === bot.team || !e.alive) continue;
+    if (e.ffaId === bot.ffaId || !e.alive) continue;
     if (now < e.spawnProtectUntil) continue; // jangan buang peluru ke target yang kebal
     const dx = e.pos.x - bot.pos.x;
     const dz = e.pos.z - bot.pos.z;
@@ -215,7 +216,7 @@ function findPickup(ctx, bot) {
   let best = null;
   let bestD = Infinity;
   for (const p of ctx.pickups) {
-    if (!p.active) continue;
+    if (!p.active || p.type !== 'medkit') continue;
     const d = Math.hypot(p.x - bot.pos.x, p.z - bot.pos.z);
     if (d < bestD) { bestD = d; best = p; }
   }
@@ -312,7 +313,7 @@ export function updateBotAI(ctx, bot, now) {
     ai.state = 'COMBAT';
   } else if (ai.target && now - ai.lastSeenAt < 2.4) {
     ai.state = 'SEARCH';
-  } else if (bot.hp <= 52) {
+  } else if (bot.hp <= 55) {
     const p = findPickup(ctx, bot);
     ai.state = p ? 'HEAL' : 'PATROL';
     ai.target = ai.target && ai.target.alive ? ai.target : null;
@@ -335,7 +336,7 @@ export function updateBotAI(ctx, bot, now) {
     let best = null;
     let bestD = Infinity;
     for (const p of ctx.pickups) {
-      if (!p.active) continue;
+      if (!p.active || p.type !== 'medkit') continue;
       const d = Math.hypot(p.x - bot.pos.x, p.z - bot.pos.z);
       if (d < bestD) { bestD = d; best = p; }
     }

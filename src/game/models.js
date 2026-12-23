@@ -11,7 +11,8 @@ export const ROBO_MODEL_URL = '/models/robot.glb';
 
 const PALETTE = {
   blue: { main: 0x38bdf8, armor: 0x8aa6cc, glow: 0x0284c7 },
-  red: { main: 0xfb7185, armor: 0xc28e96, glow: 0xbe123c },
+  // Bot musuh: magenta/violet neon untuk arena retro.
+  red: { main: 0xff4fa3, armor: 0x8b7bd8, glow: 0xd946ef },
 };
 
 export async function loadRobotAsset(onProgress) {
@@ -73,7 +74,7 @@ export function createRobotInstance(asset, team) {
         mat.color.setHex(palette.main);
         if (mat.emissive) {
           mat.emissive.setHex(palette.glow);
-          mat.emissiveIntensity = 0.22;
+          mat.emissiveIntensity = 0.28;
         }
       } else if (lower.includes('grey') || lower.includes('gray')) {
         mat.color.setHex(palette.armor);

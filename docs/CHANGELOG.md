@@ -2,6 +2,48 @@
 
 Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 
+## [3.0.0] — 2026-12-24 — MY FPS ARCADE: Skor Attack
+
+Pivot desain ke **Krunker-like retro arcade**: satu loop skor 90 detik yang cepat, power-up, dash, layout tombol yang bisa diedit & dibagikan, plus perbaikan lag/delay di HP.
+
+### Game Design Baru
+- Mode utama diganti dari TDM 4v4 menjadi **Skor Attack FFA**: pemain vs **5 bot** yang juga saling serang, durasi **90 detik**.
+- **Combo & skor**: kill +100, headshot +50, combo (kill berikutnya dalam 4 dtk) mengali skor hingga ×8; reset saat mati/waktu habis; popup `DOUBLE KILL` / `RAMPAGE!`, killfeed, combo pill dengan bar waktu.
+- **Rank S/A/B/C/D** dari total skor; rekor skor/rank/combo, akurasi, dan statistik match terakhir disimpan di `localStorage` (`myfps:stats:v3`); badge `NEW BEST!`; menu menampilkan rekor.
+- **Tanpa ammo & reload** — fire rate 150 ms, damage 34 (3 tembakan badan / 2 headshot), TTK cepat; tombol RELOAD dan panel ammo dihapus.
+- **HP regen** +16/dtk setelah 3,5 dtk tanpa kena damage; respawn pemain 1,6 dtk, bot 2 dtk, spawn protection 1,5 dtk.
+- **Power-up**:
+  - **Medkit** — +40 HP (respawn 12 dtk), juga dicari bot saat HP rendah.
+  - **Overdrive** — fire rate ×1,75 selama 8 dtk (aksen senjata berubah emas, chip HUD).
+  - **Shield** — +50 perisai selama 12 dtk, menyerap damage sebelum HP (chip HUD).
+- **Dash** — burst 27 unit/dtk selama 0,16 dtk ke arah gerak (atau ke depan bila diam), cooldown 1,7 dtk, FOV kick, tombol DASH dengan label `SIAP` / sisa cooldown; di PC pakai `Shift`.
+- **Gerak lebih responsif**: speed 11, damping 22 (hampir tanpa delay), look langsung diterapkan.
+
+### Layout Tombol: Edit, Unduh & Upload Template
+- **Layout editor** baru (Pengaturan → Atur Layout Tombol): geser FIRE, DASH, LOMPAT, dan JOYSTICK; ketuk kontrol untuk memilih; atur ukuran 70–145% lewat slider / tombol − +; clamp otomatis agar tidak menutupi toolbar.
+- Layout disimpan di `localStorage` (`myfps:layout:v1`), ikut resize/rotasi, dan diterapkan untuk semua perangkat (posisi ternormalisasi 0..1 + skala relatif tinggi layar).
+- **UNDUH TEMPLATE** → `myfps-layout-YYYYMMDD.json` (berisi `app, type, version, exportedAt, controls`).
+- **UPLOAD** → Import file template JSON: validasi + clamp + toast sukses/gagal; bisa dibagikan ke pemain lain.
+- **RESET** → kembali ke layout default.
+- Posisi default kanan disusun ulang: FIRE 112 px paling kanan-bawah, DASH 78 px di kirinya, LOMPAT 62 px di atas DASH.
+
+### Arena, Model & Tampilan Retro Arcade
+- Map baru **68×48** neon: lantai grid ungu/biru + cincin magenta, pilar tengah, cover simetris, 10 titik spawn FFA, 8 titik power-up.
+- Tema **retro neon arcade**: font pixel **Press Start 2P** untuk judul/skor/rank, HUD baru (skor + timer, combo pill, chip buff), menu baru dengan rekor, layar hasil dengan badge rank besar + statistik.
+- Bot GLB tetap RobotExpressive (dipruning: 1 skin, 59 node, 436 KB) dengan palet musuh **magenta/violet** + emissive; health bar pink hanya saat terluka.
+- Viewmodel senjata dengan aksen cyan yang berubah emas saat Overdrive.
+- Audio: SFX baru `dash`, `overdrive`, `shieldUp`, `combo`, `newBest`.
+
+### Performa — Perbaikan Lag & Delay di HP
+- **Menghapus semua `backdrop-filter: blur()`** dari HUD, tombol, dan modal (penyebab utama frame drop di Android).
+- **Kualitas Auto**: tanpa MSAA, pixel ratio mulai 0,92× (dari DPR 2 dengan AA), adaptif turun 0,14 bila FPS < 46 (cooldown 1,1 dtk, lantai 0,58); preset Hemat 0,75×, Tinggi 1,75× + AA.
+- Bot dikurangi 7 → **5**, arena lebih kecil, frustum culling aktif, geometry tembok tetap di-merge, pickup 1 draw call per item → draw call turun ke kisaran **84–130 DC** (sebelumnya 200+).
+- Input: posisi/radius joystick diukur sekali saat sentuhan mulai (tidak tiap pointermove); tidak ada smoothing kamera; gerak lebih instan.
+- **FPS meter** opsional: Pengaturan → Tampilkan FPS, atau tambah `?debug=1` di URL (`FPS · pixelRatio · DC`).
+
+### Dokumen
+- `README.md`, `docs/GAME_DESIGN.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, dan changelog diperbarui untuk v3.0.
+
 ## [2.0.1] — 2026-12-23 — Perbaikan Kontrol Tembak & Bidik di HP
 
 - **Tombol FIRE diperbesar** dari 80–88 px menjadi **108–116 px** (dengan label "geser untuk bidik"), posisi LOMPAT & RELOAD disesuaikan agar tidak bertabrakan.
