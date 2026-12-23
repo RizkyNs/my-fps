@@ -1,6 +1,6 @@
 {
   "name": "my-fps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "MY FPS — arena shooter 4v4 melawan bot AI, dibuat untuk browser HP dan PC.",
   "type": "module",

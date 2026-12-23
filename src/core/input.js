@@ -28,6 +28,8 @@ export class Input {
     this._lookLastX = 0;
     this._lookLastY = 0;
     this._fireId = null;
+    this._fireLastX = 0;
+    this._fireLastY = 0;
 
     this.el = {
       joystickZone: document.getElementById('joystick-zone'),
@@ -108,16 +110,27 @@ export class Input {
     lookZone.addEventListener('pointercancel', lookEnd);
     lookZone.addEventListener('lostpointercapture', lookEnd);
 
-    // Tombol FIRE terpisah (tahan untuk menembak)
+    // Tombol FIRE terpisah: tahan untuk menembak, DAN geser di tombol ini
+    // untuk membidik sambil menembak (satu jempol kanan, tanpa pindah jari).
     const fireDown = (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (!this.enabled) return;
       this._fireId = e.pointerId;
+      this._fireLastX = e.clientX;
+      this._fireLastY = e.clientY;
       this.firing = true;
       btnFire.classList.add('held');
       try { btnFire.setPointerCapture(e.pointerId); } catch { /* */ }
     };
+    btnFire.addEventListener('pointermove', (e) => {
+      if (this._fireId !== e.pointerId) return;
+      e.preventDefault();
+      this.lookDX += e.clientX - this._fireLastX;
+      this.lookDY += e.clientY - this._fireLastY;
+      this._fireLastX = e.clientX;
+      this._fireLastY = e.clientY;
+    });
     const fireUp = (e) => {
       if (this._fireId !== null && e.pointerId !== this._fireId) return;
       this._fireId = null;
@@ -230,6 +243,8 @@ export class Input {
     this._joyId = null;
     this._lookId = null;
     this._fireId = null;
+    this._fireLastX = 0;
+    this._fireLastY = 0;
     this.el.joystickStick.style.transform = 'translate(-50%, -50%)';
     this.el.btnFire.classList.remove('held');
     this.el.btnJump.classList.remove('held');

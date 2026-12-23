@@ -23,6 +23,7 @@ Pengujian dilakukan dengan Chrome headless (`--use-gl=angle --use-angle=swiftsha
   - joystick: `moveX/moveY` berubah sesuai arah, reset ke 0 saat dilepas;
   - drag area bidik: `lookDX/lookDY` terakumulasi dan `input.firing` tetap `false` (tidak menembak saat membidik);
   - FIRE: `firing=true` saat ditekan, ammo 24 → 21 setelah ±380 ms, `crosshair` mendapat class `firing`, `firing=false` saat dilepas;
+  - **drag di tombol FIRE**: `pointermove` pada pointer yang sama menambah `lookDX/lookDY` sehingga kamera berputar sambil tetap menembak; ukuran tombol FIRE ≥ 108 px (CSS) di viewport 915×412;
   - LOMPAT: `player.pos.y ≈ 0,8–0,9` setelah 120 ms (naik lalu jatuh);
   - RELOAD: reloading true, hint tampil, setelah 1,3 dtk ammo kembali 24.
 - **Combat** via `resolveShot` ke bot musuh dari ruang terbuka:

@@ -551,7 +551,7 @@ export class Game {
     this._lastLookDX = look.dx;
     this._lastLookDY = look.dy;
     if (player.alive) {
-      const sens = this.input.isTouch ? 0.0042 : 0.0021;
+      const sens = this.input.isTouch ? CONFIG.controls.touchLook : CONFIG.controls.mouseLook;
       const mult = sens * (this.settings.sensitivity || 1);
       player.yawView -= look.dx * mult;
       player.pitchView -= look.dy * mult;

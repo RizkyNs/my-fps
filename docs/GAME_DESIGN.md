@@ -59,7 +59,8 @@ Pemenang: tim dengan skor kill lebih tinggi saat waktu habis, atau tim pertama y
 ### HP (landscape, sentuh)
 - **Joystick kiri** — bergerak relatif terhadap arah hadap kamera.
 - **Area bidik (seluruh layar di luar tombol)** — geser untuk mengubah yaw/pitch. **Tidak** menembak.
-- **Tombol FIRE** — tahan untuk menembak otomatis sesuai fire rate.
+- **Tombol FIRE** (besar, 108–116 px) — tahan untuk menembak otomatis sesuai fire rate, dan **geser di tombol FIRE untuk membidik sambil menembak** (satu jempol kanan). Bisa juga menahan FIRE dengan satu jari sementara jari lain menggeser area bidik.
+- Sensitivitas sentuh default 0,0058 rad/px CSS (mouse 0,0021), dikali pengaturan Sensitivitas Aim (0,4–2,0×).
 - **Tombol LOMPAT** — lompat (gravitasi 21, kecepatan lompat 7,2).
 - **Tombol RELOAD** — isi ulang magazine; reload otomatis juga berjalan saat peluru habis.
 - **Tombol jeda / mute / fullscreen** — pojok kanan atas.

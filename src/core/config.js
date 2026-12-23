@@ -49,6 +49,12 @@ export const CONFIG = {
     fov: 2.0,              // radian (~115°)
   },
 
+  // Sensitivitas bidik (radian per piksel CSS, sebelum pengali setting).
+  controls: {
+    touchLook: 0.0058,
+    mouseLook: 0.0021,
+  },
+
   // Hitbox bola (relatif terhadap kaki entity).
   bodySphere: { y: 1.15, r: 0.82 },
   headSphere: { y: 2.25, r: 0.44 },

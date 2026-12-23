@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 
+## [2.0.1] — 2026-12-23 — Perbaikan Kontrol Tembak & Bidik di HP
+
+- **Tombol FIRE diperbesar** dari 80–88 px menjadi **108–116 px** (dengan label "geser untuk bidik"), posisi LOMPAT & RELOAD disesuaikan agar tidak bertabrakan.
+- **Geser di tombol FIRE untuk membidik sambil menembak** — pointer capture pada tombol FIRE kini juga mengakumulasi `lookDX/lookDY`, jadi satu jempol kanan bisa menahan tembakan sekaligus mengarahkan bidikan.
+- Pointer lain tetap bisa menggeser area bidik secara bersamaan (multi-touch).
+- **Sensitivitas sentuh dinaikkan** dari 0,0042 → 0,0058 rad/px CSS (dipindah ke `CONFIG.controls.touchLook`), tetap bisa diatur lewat slider Sensitivitas Aim.
+- Teks Cara Bermain & dokumentasi diperbarui.
+
 ## [2.0.0] — 2026-12-23 — Rombak Total (Vite + Modular + Flow Baru)
 
 Rombak menyeluruh: arsitektur, alur permainan, UI, AI, map, model 3D, kontrol HP, dan performa.

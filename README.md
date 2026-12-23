@@ -8,7 +8,7 @@ Arena shooter **4 vs 4** melawan bot AI yang cepat dimainkan langsung di browser
 
 - **Match ringkas 4v4** — kamu + 3 sekutu vs 4 bot musuh. Menang bila mencapai **40 kill** atau skor tertinggi saat **3 menit** habis.
 - **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung masuk layar penuh dan mengunci orientasi landscape (Android Chrome). Ada juga tombol fullscreen manual di sudut kanan atas sejak layar menu.
-- **Kontrol HP yang jelas** — joystick kiri untuk bergerak, geser layar untuk membidik (**tanpa** ikut menembak), tombol **FIRE**, **LOMPAT**, dan **RELOAD** terpisah. (Di PC: WASD + mouse, klik kiri tembak, Spasi lompat, R reload.)
+- **Kontrol HP yang jelas** — joystick kiri untuk bergerak, geser layar untuk membidik (**tanpa** ikut menembak), tombol **FIRE** besar yang **bisa digeser untuk membidik sambil menembak**, plus tombol **LOMPAT** dan **RELOAD** terpisah. (Di PC: WASD + mouse, klik kiri tembak, Spasi lompat, R reload.)
 - **Flow lengkap tanpa reload halaman** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik match terakhir tersimpan di `localStorage`.
 - **Model GLB beranimasi** — bot memakai model robot low-poly `robot.glb` dengan warna tim biru/merah, animasi Idle, Running, Jump, dan Death.
 - **AI dengan pathfinding A*** — bot punya FOV, line-of-sight, reaction time, memori target, strafing, mencari medkit saat HP rendah, dan 3 level kesulitan (Mudah / Sedang / Sulit).
@@ -35,7 +35,7 @@ Arena shooter **4 vs 4** melawan bot AI yang cepat dimainkan langsung di browser
 
 | Platform | Bergerak | Bidik | Tembak | Lompat | Reload |
 | --- | --- | --- | --- | --- | --- |
-| **HP Landscape** | Joystick kiri | Geser layar (area bidik) | Tahan tombol **FIRE** | **LOMPAT** | **RELOAD** |
+| **HP Landscape** | Joystick kiri | Geser layar (area bidik) atau geser di tombol **FIRE** | Tahan tombol **FIRE** | **LOMPAT** | **RELOAD** |
 | **PC** | `W` `A` `S` `D` | Mouse (klik kanan layar untuk mengunci kursor) | Klik kiri | `Spasi` | `R` |
 
 Tombol di sudut kanan atas: **⏸ Jeda**, **suara (mute)**, **layar penuh**. Di HP portrait akan muncul layar "Putar HP ke landscape"; pertandingan otomatis dijeda bila HP diputar ke portrait.
