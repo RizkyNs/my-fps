@@ -1,1473 +1,261 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>FPS Game - 7v7 Chaos & Balanced AI</title>
-    <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #000;
-            touch-action: none;
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-
-        /* Container Utama Game */
-        #game-container { position: absolute; top: 0; left: 0; z-index: 1; }
-        
-        /* Area Sentuh Kamera (Aim) */
-        #touch-camera-area { position: absolute; z-index: 2; display: none; }
-
-        /* Gamepad Area (Khusus Portrait) */
-        #control-pad {
-            position: absolute; bottom: 0; left: 0; width: 100vw; 
-            background-color: #0b0d12;
-            display: none; z-index: 2; 
-            border-top: 3px solid #3498db;
-            box-shadow: 0 -10px 25px rgba(0,0,0,0.8);
-            overflow: hidden;
-        }
-        
-        /* Dekorasi agar tidak terlihat seperti bug */
-        .pad-bg-pattern {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
-            background-size: 15px 15px;
-            pointer-events: none;
-        }
-        .pad-header {
-            position: absolute; top: 12px; width: 100%;
-            display: flex; align-items: center; justify-content: center; gap: 15px;
-            color: #3498db; font-size: 10px; font-weight: 800; letter-spacing: 3px;
-        }
-        .pad-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(52, 152, 219, 0.4), transparent); margin: 0 10px; }
-
-        /* Pesan Ramah Rotasi Layar */
-        #portrait-hint {
-            display: none;
-            position: absolute;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 85%;
-            text-align: center;
-            color: rgba(255,255,255,0.4);
-            font-size: 13px;
-            font-weight: 500;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            pointer-events: none;
-        }
-        #portrait-hint svg {
-            color: rgba(52, 152, 219, 0.7);
-            animation: tiltPhone 2.5s infinite ease-in-out;
-        }
-
-        @keyframes tiltPhone {
-            0% { transform: rotate(0deg); }
-            15% { transform: rotate(-90deg); }
-            85% { transform: rotate(-90deg); }
-            100% { transform: rotate(0deg); }
-        }
-
-        /* Layer UI Dalam Game */
-        #ui-layer { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 5; overflow: hidden; }
-
-        #crosshair {
-            position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); pointer-events: none;
-        }
-        #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(0, 255, 0, 0.8); transition: all 0.08s ease-out; }
-        #crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
-        #crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
-        #crosshair.firing { transform: translate(-50%, -50%) scale(1.35); }
-        #crosshair.firing::before, #crosshair.firing::after { background: rgba(255, 255, 120, 0.95); }
-
-        /* HITMARKER & FEEDBACK TEMBAKAN */
-        #hitmarker { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%) scale(1.4); opacity: 0; pointer-events: none; transition: opacity 0.08s, transform 0.08s; }
-        #hitmarker span { position: absolute; width: 9px; height: 2px; background: #fff; box-shadow: 0 0 4px rgba(0,0,0,0.8); }
-        #hitmarker span:nth-child(1) { top: 4px; left: 3px; transform: rotate(45deg); }
-        #hitmarker span:nth-child(2) { top: 4px; right: 3px; transform: rotate(-45deg); }
-        #hitmarker span:nth-child(3) { bottom: 4px; left: 3px; transform: rotate(-45deg); }
-        #hitmarker span:nth-child(4) { bottom: 4px; right: 3px; transform: rotate(45deg); }
-        #hitmarker.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-        #hitmarker.kill span { background: #ff4d4d; height: 3px; }
-        #hitmarker.head span { background: #ffd24a; height: 3px; }
-
-        #shot-feedback {
-            position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%) scale(0.85);
-            font-size: 20px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase;
-            color: #fff; text-shadow: 2px 2px 0 #000, 0 0 12px rgba(255,0,0,0.6);
-            opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s;
-        }
-        #shot-feedback.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-        #shot-feedback.kill { color: #ff5252; font-size: 26px; }
-        #shot-feedback.head { color: #ffd24a; }
-
-        #btn-mute {
-            position: absolute; top: 20px; right: 290px; z-index: 16; pointer-events: auto;
-            background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5);
-            border-radius: 5px; color: #fff; padding: 6px 12px; font-weight: bold;
-            font-size: 14px; cursor: pointer; backdrop-filter: blur(4px);
-        }
-        #btn-mute:active { background: rgba(255,255,255,0.5); }
-        #btn-mute.muted { color: #ff6b6b; text-decoration: line-through; }
-
-        /* DAMAGE INDICATOR */
-        #damage-indicator-container {
-            position: absolute; top: 50%; left: 50%;
-            width: 300px; height: 300px; margin-left: -150px; margin-top: -150px;
-            pointer-events: none; z-index: 4;
-        }
-        .hit-mark {
-            position: absolute; top: 0; left: 50%; width: 0; height: 0; margin-left: -20px;
-            border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 40px solid rgba(255, 0, 0, 0.8);
-            transform-origin: 20px 150px; opacity: 0; transition: opacity 0.2s;
-            filter: drop-shadow(0px 0px 5px rgba(255,0,0,0.5));
-        }
-
-        /* Top Bar */
-        #top-bar {
-            position: absolute; top: 15px; left: 0; width: 100%;
-            display: flex; justify-content: center; align-items: center; pointer-events: none; z-index: 5;
-        }
-        .score-box {
-            background: rgba(0,0,0,0.7); border: 2px solid rgba(255,255,255,0.3); border-radius: 8px;
-            padding: 5px 20px; color: white; font-size: 22px; font-weight: bold;
-            display: flex; gap: 20px; align-items: center; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-        .score-blue { color: #3498db; text-shadow: 0 0 5px #3498db; }
-        .score-red { color: #e74c3c; text-shadow: 0 0 5px #e74c3c; }
-        .timer { font-family: monospace; font-size: 24px; color: #f1c40f; }
-
-        /* Area Info Kiri Atas */
-        #info-container { position: absolute; top: 20px; left: 20px; pointer-events: none; }
-        #health-text { color: white; font-size: 20px; font-weight: bold; text-shadow: 2px 2px 0 #000; margin-bottom: 5px; }
-        #health-bar-bg { width: 200px; height: 20px; background: rgba(0,0,0,0.5); border: 2px solid #fff; border-radius: 5px; overflow: hidden; margin-bottom: 8px; }
-        #health-bar { width: 100%; height: 100%; background: #2ecc71; transition: width 0.2s, background-color 0.2s; }
-        #kda-stats { background: rgba(0, 0, 0, 0.6); padding: 5px 10px; border-radius: 5px; color: white; font-size: 16px; font-weight: bold; border: 1px solid rgba(255, 255, 255, 0.3); display: inline-block; box-shadow: 2px 2px 5px rgba(0,0,0,0.5); }
-        .stat-val { color: #f1c40f; margin-right: 5px; }
-
-        /* Minimap */
-        #minimap {
-            position: absolute; top: 20px; right: 20px;
-            width: 140px; height: 140px; 
-            background-color: rgba(0, 0, 0, 0.6); border: 2px solid rgba(255, 255, 255, 0.5);
-            border-radius: 8px; pointer-events: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-
-        /* Killfeed */
-        #killfeed { position: absolute; top: 175px; right: 20px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
-        .kill-msg { background: rgba(0,0,0,0.6); color: white; padding: 5px 10px; border-radius: 3px; font-size: 14px; animation: fadeOut 4s forwards; }
-        .team-blue { color: #3498db; font-weight: bold; }
-        .team-red { color: #e74c3c; font-weight: bold; }
-
-        @keyframes fadeOut { 0% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; display: none; } }
-
-        #screen-flash { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 0.1s; z-index: 10; }
-
-        /* LAYER KONTROL KHUSUS TOMBOL & JOYSTICK */
-        #controls-layer { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 15; }
-        .mobile-control { pointer-events: auto; }
-        
-        #joystick-zone { position: absolute; width: 120px; height: 120px; background: rgba(255, 255, 255, 0.15); border-radius: 50%; display: none; border: 2px solid rgba(255,255,255,0.2); }
-        #joystick-stick { position: absolute; top: 50%; left: 50%; width: 50px; height: 50px; background: rgba(255, 255, 255, 0.5); border-radius: 50%; transform: translate(-50%, -50%); transition: transform 0.05s; }
-        
-        .action-btn { position: absolute; background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 50%; color: white; font-weight: bold; display: none; justify-content: center; align-items: center; box-shadow: 0 5px 15px rgba(0,0,0,0.5); backdrop-filter: blur(4px); }
-        .action-btn:active { background: rgba(255, 255, 255, 0.6); transform: scale(0.95); }
-        #btn-jump { width: 60px; height: 60px; font-size: 12px; }
-
-        #btn-pause {
-            position: absolute; top: 20px; right: 180px;
-            background: rgba(255,255,255,0.2); border: 2px solid rgba(255,255,255,0.5);
-            border-radius: 5px; color: white; padding: 6px 15px; font-weight: bold;
-            cursor: pointer; pointer-events: auto; font-size: 14px; backdrop-filter: blur(4px);
-        }
-        #btn-pause:active { background: rgba(255,255,255,0.5); }
-
-        /* Layar Overlay */
-        .overlay-screen {
-            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; 
-            background-color: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
-            display: none; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 25;
-        }
-        
-        #death-screen h1 { font-size: 36px; margin-bottom: 5px; text-shadow: 2px 2px 5px #000; letter-spacing: 2px; }
-        #death-screen .timer-text { color: #ff3333; font-size: 54px; font-weight: 900; text-shadow: 3px 3px 15px rgba(0,0,0,0.8); font-family: 'Impact', 'Segoe UI Black', sans-serif; }
-
-        .modal-box { text-align: center; background: rgba(255,255,255,0.1); padding: 30px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); max-width: 80%; }
-        .modal-box h1 { margin-top: 0; color: #3498db; text-transform: uppercase;}
-        .modal-box p { font-size: 16px; line-height: 1.6; }
-        
-        .btn-play { margin-top: 20px; padding: 15px 40px; font-size: 22px; background: #3498db; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background 0.3s; font-weight: bold; pointer-events: auto; }
-        .btn-play:active { background: #2980b9; transform: scale(0.95); }
-
-        /* WATERMARK / CREDIT CSS */
-        .watermark {
-            position: absolute; top: 15px; right: 20px; font-size: 13px; color: rgba(255, 255, 255, 0.8);
-            display: flex; align-items: center; gap: 8px; font-weight: 500; pointer-events: auto; z-index: 100;
-        }
-        .watermark svg.gemini-logo { width: 16px; height: 16px; fill: #8ab4f8; }
-        .watermark a {
-            background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-            border: 1px solid rgba(255, 255, 255, 0.3); padding: 6px 14px;
-            border-radius: 16px 16px 16px 4px;
-            color: #fff; text-decoration: none; display: flex; align-items: center; gap: 6px;
-            transition: all 0.3s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-        }
-        .watermark a svg { width: 16px; height: 16px; }
-        .watermark a:hover { background: rgba(255, 255, 255, 0.3); transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0,0,0,0.4); }
-        .watermark a:active { transform: translateY(0); }
-
-        /* Khusus Layar Rank (End Screen) */
-        #end-screen .modal-box { max-height: 85vh; overflow-y: auto; padding-bottom: 20px; }
-        .rank-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 18px; text-align: center; background: rgba(0,0,0,0.5); border-radius: 8px; overflow: hidden; }
-        .rank-table th { background: rgba(255,255,255,0.1); padding: 10px; border-bottom: 2px solid rgba(255,255,255,0.2); }
-        .rank-table td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
-        .rank-row-kamu { background: rgba(52, 152, 219, 0.3); }
-
-        /* ADAPTIVE ORIENTATION CLASSES */
-        :root { --pad-height: 0px; }
-
-        body.mode-pc #joystick-zone, body.mode-pc #btn-jump, body.mode-pc #touch-camera-area { display: none !important; }
-        
-        body.mode-mobile-land #touch-camera-area { 
-            top: 0; right: 0; bottom: auto; width: 50vw; height: 100vh; display: block; background: transparent; border: none;
-        }
-        body.mode-mobile-land #joystick-zone { display: block; bottom: 30px; left: 30px; }
-        body.mode-mobile-land #btn-jump { display: flex; bottom: 40px; right: 40px; width: 60px; height: 60px; }
-        
-        body.mode-mobile-port #portrait-hint { display: flex; }
-        body.mode-mobile-port #touch-camera-area { 
-            display: flex; justify-content: center; align-items: center;
-            top: auto; bottom: 95px; right: 25px; width: 130px; height: 130px; 
-            background: rgba(255,255,255,0.03); border: 2px dashed rgba(255,255,255,0.15); border-radius: 12px;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
-        }
-        body.mode-mobile-port #touch-camera-area::before { content: 'AREA BIDIK'; color: rgba(255,255,255,0.15); font-weight: 900; letter-spacing: 2px; font-size: 12px; pointer-events: none; text-align: center; }
-        body.mode-mobile-port #joystick-zone { display: block; top: auto; bottom: 110px; left: 25px; width: 100px; height: 100px; background: rgba(255,255,255,0.08); }
-        body.mode-mobile-port #btn-jump { display: flex; top: auto; bottom: 240px; right: 25px; width: 45px; height: 45px; font-size: 9px; background: rgba(52, 152, 219, 0.25); border-color: #3498db; box-shadow: 0 0 15px rgba(52, 152, 219, 0.4); }
-
-        @media (max-width: 768px) {
-            .modal-box p { font-size: 14px; }
-            #health-bar-bg { width: 140px; }
-            #kda-stats { font-size: 12px; padding: 4px 8px; }
-            .btn-play { padding: 12px 30px; font-size: 18px; }
-            #death-screen h1 { font-size: 28px; }
-            #death-screen .timer-text { font-size: 42px; }
-            .score-box { font-size: 16px; padding: 5px 12px; gap: 10px; }
-            .timer { font-size: 18px; }
-            #damage-indicator-container { width: 200px; height: 200px; margin-left: -100px; margin-top: -100px; }
-            .hit-mark { transform-origin: 20px 100px; }
-            #minimap { width: 70px; height: 70px; } 
-            #btn-pause { right: 100px; padding: 4px 10px; font-size: 12px; } 
-            #btn-mute { right: 175px; top: 20px; padding: 4px 8px; font-size: 12px; }
-            #hitmarker { width: 36px; height: 36px; }
-            #hitmarker span { width: 12px; height: 3px; }
-            #shot-feedback { font-size: 17px; top: 60%; }
-            #shot-feedback.kill { font-size: 22px; }
-            #killfeed { top: 100px; font-size: 12px;} 
-            #end-screen .modal-box { width: 90%; max-width: none; padding: 15px; }
-            #end-screen .btn-play { width: 100%; margin-top: 15px; }
-            .rank-table { font-size: 13px; }
-            .rank-table th, .rank-table td { padding: 8px 4px; }
-            .watermark { font-size: 11px; top: 10px; right: 15px; gap: 5px; }
-            .watermark svg.gemini-logo { width: 14px; height: 14px; }
-            .watermark a { padding: 4px 10px; font-size: 11px; border-radius: 12px 12px 12px 3px; gap: 4px; }
-            .watermark a svg { width: 14px; height: 14px; }
-        }
-    </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070c16" />
+  <meta name="description" content="MY FPS — arena shooter 4v4 melawan bot AI, cepat dimainkan di browser HP maupun PC." />
+  <title>MY FPS — Arena 4v4</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </head>
 <body>
+  <div id="app" data-state="loading">
+    <div id="game-root"></div>
+    <div id="look-zone" aria-hidden="true"></div>
+    <div id="vignette"></div>
+    <div id="low-hp"></div>
 
-    <!-- Area Rendering Utama -->
-    <div id="game-container"></div>
-    
-    <!-- Area Bawah Mode Portrait -->
-    <div id="control-pad">
-        <div class="pad-bg-pattern"></div>
-        <div class="pad-header">
-            <div class="pad-line"></div>
-            <span>SMART CONTROLLER MODE</span>
-            <div class="pad-line"></div>
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div id="hud-top">
+        <div class="score-pill">
+          <span class="score-blue" id="score-blue">0</span>
+          <div class="timer-wrap">
+            <span id="match-timer">03:00</span>
+            <small id="match-target">TARGET 40 KILL</small>
+          </div>
+          <span class="score-red" id="score-red">0</span>
         </div>
-        <div id="portrait-hint">
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-                <path d="M12 18h.01"></path>
-            </svg>
-            <span>Miringkan ponsel untuk pengalaman bermain yang lebih baik</span>
-        </div>
-    </div>
-    
-    <!-- Sensor Geser Aim -->
-    <div id="touch-camera-area"></div>
-    
-    <!-- UI Layer -->
-    <div id="ui-layer">
-        <div id="crosshair"></div>
-        <div id="hitmarker"><span></span><span></span><span></span><span></span></div>
-        <div id="shot-feedback"></div>
-        <div id="damage-indicator-container"></div>
-        
-        <div id="top-bar">
-            <div class="score-box">
-                <span class="score-blue" id="score-blue">0</span>
-                <span class="timer" id="match-timer">05:00</span>
-                <span class="score-red" id="score-red">0</span>
-            </div>
-        </div>
+      </div>
 
-        <div id="info-container">
-            <div id="health-text">HP: 100</div>
-            <div id="health-bar-bg"><div id="health-bar"></div></div>
-            <div id="kda-stats">
-                K: <span class="stat-val" id="stat-k">0</span>
-                D: <span class="stat-val" id="stat-d">0</span>
-                A: <span class="stat-val" id="stat-a">0</span>
-            </div>
+      <div id="hud-left">
+        <div class="panel hp-panel">
+          <div class="hp-row"><span>HP</span><b id="hp-value">100</b></div>
+          <div class="hp-track"><div id="hp-fill"></div></div>
+          <div id="kda-line">K <b id="stat-k">0</b> · D <b id="stat-d">0</b> · A <b id="stat-a">0</b></div>
         </div>
-        
-        <canvas id="minimap" width="160" height="160"></canvas>
+        <div class="panel ammo-panel">
+          <span id="ammo-value">24</span><span class="ammo-sep">/</span><span id="ammo-max">24</span>
+          <small id="ammo-label">AMMO</small>
+        </div>
         <div id="killfeed"></div>
-        <div id="screen-flash"></div>
+      </div>
+
+      <canvas id="minimap" width="200" height="144"></canvas>
+
+      <div id="crosshair" aria-hidden="true">
+        <i class="ch ch-t"></i><i class="ch ch-r"></i><i class="ch ch-b"></i><i class="ch ch-l"></i><i class="ch-dot"></i>
+      </div>
+      <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="shot-feedback"></div>
+      <div id="reload-hint" class="hidden"><span>RELOADING</span><div class="reload-track"><div id="reload-fill"></div></div></div>
+      <div id="spawn-protect" class="hidden">SPAWN PROTECT <b id="spawn-protect-sec">2.5</b>s</div>
+      <div id="damage-arrows"></div>
+
+      <div id="death-overlay" class="hidden">
+        <div class="death-title">KAMU TEWAS</div>
+        <div class="death-sub">Respawn dalam <b id="respawn-count">3</b></div>
+      </div>
+
+      <div id="touch-controls">
+        <div id="joystick-zone">
+          <div id="joystick-base"><div id="joystick-stick"></div></div>
+        </div>
+        <button class="tbtn" id="btn-fire" aria-label="Tembak"><span>FIRE</span></button>
+        <button class="tbtn" id="btn-jump" aria-label="Lompat"><span>LOMPAT</span></button>
+        <button class="tbtn" id="btn-reload" aria-label="Isi ulang"><span>RELOAD</span></button>
+      </div>
     </div>
 
-    <!-- Controls Layer -->
-    <div id="controls-layer">
-        <div id="btn-mute" class="mobile-control" aria-label="Suara">♪</div>
-        <div id="btn-pause" class="mobile-control">⏸ PAUSE</div>
-        <div id="joystick-zone" class="mobile-control"><div id="joystick-stick"></div></div>
-        <div id="btn-jump" class="mobile-control action-btn">LOMPAT</div>
+    <!-- ================= UTILITY BAR ================= -->
+    <div id="util-bar">
+      <button class="icon-btn" id="btn-pause" title="Jeda" aria-label="Jeda">
+        <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-mute" title="Suara" aria-label="Suara">
+        <svg viewBox="0 0 24 24" class="ico-sound"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 24 24" class="ico-muted"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-fullscreen" title="Layar penuh" aria-label="Layar penuh">
+        <svg viewBox="0 0 24 24" class="ico-fs-on"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 24 24" class="ico-fs-off"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
 
-    <!-- Layar Respawn -->
-    <div id="death-screen" class="overlay-screen">
-        <h1>KAMU TEWAS</h1>
-        <div class="timer-text">Respawn dalam <span id="respawn-timer">3</span></div>
+    <!-- ================= COUNTDOWN ================= -->
+    <div id="countdown" class="hidden"><span id="countdown-text">3</span></div>
+
+    <!-- ================= SCREENS ================= -->
+    <section class="screen active" id="screen-loading">
+      <div class="loading-box">
+        <div class="brand-mark">MY<span>FPS</span></div>
+        <div class="loader"><div class="loader-bar" id="loader-bar"></div></div>
+        <div class="loading-text" id="loading-text">Menyiapkan arena…</div>
+      </div>
+    </section>
+
+    <section class="screen menu-screen" id="screen-menu">
+      <div class="menu-panel">
+        <div class="eyebrow">ARENA 4v4 · 3 MENIT · 40 KILL</div>
+        <h1 class="brand">MY<span>FPS</span></h1>
+        <p class="tagline">Arena shooter cepat di browser. Rebut kontrol peta, kumpulkan kill, dan bawa timmu menang.</p>
+
+        <div class="menu-difficulty">
+          <span class="mini-label">KESULITAN BOT</span>
+          <div class="segmented" id="difficulty-seg">
+            <button data-difficulty="easy">MUDAH</button>
+            <button data-difficulty="normal" class="active">SEDANG</button>
+            <button data-difficulty="hard">SULIT</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-play" id="btn-play">
+          <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></svg>
+          <span>MAIN</span>
+        </button>
+        <div class="play-hint">Layar penuh otomatis saat mulai · Nyaman di HP landscape</div>
+
+        <div class="menu-secondary">
+          <button class="btn btn-ghost" id="btn-howto">CARA BERMAIN</button>
+          <button class="btn btn-ghost" id="btn-settings">PENGATURAN</button>
+        </div>
+
+        <div class="last-match hidden" id="last-match">
+          <span class="mini-label">MATCH TERAKHIR</span>
+          <span id="last-match-text">—</span>
+        </div>
+      </div>
+      <div class="menu-footer">MY FPS v2.0 · dibuat oleh <a href="https://instagram.com/rnscuy" target="_blank" rel="noopener">@rnscuy</a></div>
+    </section>
+
+    <section class="screen modal-screen" id="screen-howto">
+      <div class="modal-card">
+        <button class="modal-close icon-btn" data-close="howto" aria-label="Tutup">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+        <div class="eyebrow">PANDUAN SINGKAT</div>
+        <h2>CARA BERMAIN</h2>
+        <div class="howto-grid">
+          <div class="howto-card">
+            <h3>HP LANDSCAPE</h3>
+            <ul>
+              <li><b>Joystick kiri</b> — bergerak</li>
+              <li><b>Geser layar kanan</b> — membidik (tanpa menembak)</li>
+              <li><b>FIRE</b> — tahan untuk menembak</li>
+              <li><b>LOMPAT</b> — lompat</li>
+              <li><b>RELOAD</b> — isi ulang peluru</li>
+            </ul>
+          </div>
+          <div class="howto-card">
+            <h3>PC</h3>
+            <ul>
+              <li><b>W A S D</b> — bergerak</li>
+              <li><b>Mouse</b> — membidik</li>
+              <li><b>Klik kiri</b> — menembak</li>
+              <li><b>Spasi</b> — lompat</li>
+              <li><b>R</b> — reload</li>
+            </ul>
+          </div>
+          <div class="howto-card">
+            <h3>ATURAN</h3>
+            <ul>
+              <li>Tim Biru (kamu + 3 sekutu) vs Tim Merah (4 bot)</li>
+              <li>Menang bila mencapai <b>40 kill</b> atau skor tertinggi saat waktu <b>3 menit</b> habis</li>
+              <li><b>Headshot</b> = damage 2×</li>
+              <li>Kotak hijau memulihkan <b>+35 HP</b></li>
+              <li>Respawn 3 detik + spawn protect 2,5 detik</li>
+            </ul>
+          </div>
+        </div>
+        <button class="btn btn-primary" data-close="howto">MENGERTI</button>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="screen-settings">
+      <div class="modal-card settings-card">
+        <button class="modal-close icon-btn" data-close="settings" aria-label="Tutup">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+        <div class="eyebrow">PREFERENSI</div>
+        <h2>PENGATURAN</h2>
+
+        <label class="setting-row">
+          <span>Sensitivitas Aim</span>
+          <input type="range" id="set-sensitivity" min="0.4" max="2" step="0.1" value="1" />
+          <output id="set-sensitivity-out">1.0×</output>
+        </label>
+        <label class="setting-row">
+          <span>Volume Suara</span>
+          <input type="range" id="set-volume" min="0" max="100" step="5" value="70" />
+          <output id="set-volume-out">70</output>
+        </label>
+        <div class="setting-row">
+          <span>Kualitas Grafis</span>
+          <div class="segmented" id="quality-seg">
+            <button data-quality="auto" class="active">AUTO</button>
+            <button data-quality="high">TINGGI</button>
+            <button data-quality="low">HEMAT</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Kesulitan Bot</span>
+          <div class="segmented" id="difficulty-seg-2">
+            <button data-difficulty="easy">MUDAH</button>
+            <button data-difficulty="normal" class="active">SEDANG</button>
+            <button data-difficulty="hard">SULIT</button>
+          </div>
+        </div>
+        <label class="setting-row setting-toggle">
+          <span>Getaran HP (haptic)</span>
+          <input type="checkbox" id="set-haptics" checked />
+          <span class="switch"></span>
+        </label>
+        <button class="btn btn-primary" data-close="settings">SELESAI</button>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="screen-pause">
+      <div class="modal-card narrow">
+        <div class="eyebrow">PERTANDINGAN DIJEDA</div>
+        <h2>JEDA</h2>
+        <div class="pause-stack">
+          <button class="btn btn-primary" id="btn-resume">LANJUT</button>
+          <button class="btn btn-ghost" id="btn-pause-settings">PENGATURAN</button>
+          <button class="btn btn-ghost" id="btn-quit">KEMBALI KE MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="screen-results">
+      <div class="modal-card results-card">
+        <div class="eyebrow" id="results-eyebrow">PERTANDINGAN SELESAI</div>
+        <h2 id="results-title">KEMENANGAN</h2>
+        <div class="results-score">
+          <span class="score-blue" id="results-blue">0</span>
+          <span class="results-sep">—</span>
+          <span class="score-red" id="results-red">0</span>
+        </div>
+        <div class="results-meta" id="results-meta"></div>
+        <div class="results-table-wrap">
+          <table class="results-table" id="results-table"></table>
+        </div>
+        <div class="results-actions">
+          <button class="btn btn-primary" id="btn-rematch">MAIN LAGI</button>
+          <button class="btn btn-ghost" id="btn-menu">MENU UTAMA</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="rotate-overlay">
+      <div class="rotate-icon">
+        <svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="51" r="2" fill="currentColor"/><path d="M8 26a26 26 0 0 1 9-15M56 38a26 26 0 0 1-9 15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M17 9l-1 9 9-2M47 55l1-9-9 2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="rotate-title">PUTAR HP KE LANDSCAPE</div>
+      <div class="rotate-sub">MY FPS dibuat untuk dimainkan dalam posisi mendatar.</div>
     </div>
 
-    <!-- Layar Pause -->
-    <div id="pause-screen" class="overlay-screen">
-        <div class="watermark">
-            Made with 
-            <svg class="gemini-logo" viewBox="0 0 24 24"><path d="M12 0C12 6.627 17.373 12 24 12C17.373 12 12 17.373 12 24C12 17.373 6.627 12 0 12C6.627 12 12 6.627 12 0Z"/></svg>
-            Gemini AI by 
-            <a href="https://instagram.com/rnscuy" target="_blank">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                @rnscuy
-            </a>
-        </div>
-        <div class="modal-box">
-            <h1>GAME JEDA</h1>
-            <p>Pertandingan sedang dihentikan sementara.</p>
-            <button class="btn-play" id="btn-resume">Lanjutkan</button>
-        </div>
-    </div>
-
-    <!-- Layar End Game -->
-    <div id="end-screen" class="overlay-screen" style="z-index: 30;">
-        <div class="watermark">
-            Made with 
-            <svg class="gemini-logo" viewBox="0 0 24 24"><path d="M12 0C12 6.627 17.373 12 24 12C17.373 12 12 17.373 12 24C12 17.373 6.627 12 0 12C6.627 12 12 6.627 12 0Z"/></svg>
-            Gemini AI by 
-            <a href="https://instagram.com/rnscuy" target="_blank">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                @rnscuy
-            </a>
-        </div>
-        <div class="modal-box">
-            <h1 id="end-title">PERTANDINGAN SELESAI</h1>
-            <div id="ranking-list"></div>
-            <button class="btn-play" onclick="location.reload()">Main Lagi</button>
-        </div>
-    </div>
-
-    <!-- Layar Mulai -->
-    <div id="blocker" class="overlay-screen" style="display: flex;">
-        <div class="watermark">
-            Made with 
-            <svg class="gemini-logo" viewBox="0 0 24 24"><path d="M12 0C12 6.627 17.373 12 24 12C17.373 12 12 17.373 12 24C12 17.373 6.627 12 0 12C6.627 12 12 6.627 12 0Z"/></svg>
-            Gemini AI by 
-            <a href="https://instagram.com/rnscuy" target="_blank">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                @rnscuy
-            </a>
-        </div>
-        <div class="modal-box">
-            <h1>FPS E-SPORTS</h1>
-            <p>
-                <b>Mode:</b> 7 vs 7 (Balanced AI)<br>
-                <b>Waktu:</b> 5 Menit atau capai <b>150 Kill</b> pertama!<br><br>
-                <b>Desktop:</b> WASD, Spasi, Kiri Mouse.<br>
-                <b>Mobile Landscape:</b> Joystick Kiri, Geser Kanan Layar (Aim).<br>
-                <b>Mobile Portrait:</b> Layar 1:1, Area bidik di Gamepad Bawah!
-            </p>
-            <button class="btn-play" id="btn-start">Mulai Pertandingan</button>
-        </div>
-    </div>
-
-    <script>
-        class PointerLockControls {
-            constructor(camera, domElement) {
-                this.camera = camera;
-                this.domElement = domElement;
-                this.isLocked = false;
-                this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
-            }
-            onMouseMove(event) {
-                if (!this.isLocked) return;
-                const movementX = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
-                const movementY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
-                this.euler.setFromQuaternion(this.camera.quaternion);
-                this.euler.y -= movementX * 0.002;
-                this.euler.x -= movementY * 0.002;
-                this.euler.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, this.euler.x));
-                this.camera.quaternion.setFromEuler(this.euler);
-            }
-        }
-
-        // KONFIGURASI
-        const CONFIG = {
-            playerSpeed: 40.0, botSpeed: 35.0, jumpForce: 16.0, gravity: 45.0,
-            maxHealth: 100, weaponDamage: 25, fireRate: 150, 
-            mapBoundary: 120, 
-            matchDuration: 300, maxKills: 150
-        };
-
-        // AUDIO SFX (Web Audio, tanpa file eksternal) + GETARAN HP
-        const AudioFX = {
-            ctx: null, muted: false,
-            unlock() {
-                if (this.muted) return;
-                if (!this.ctx) {
-                    const AC = window.AudioContext || window.webkitAudioContext;
-                    if (!AC) return;
-                    try { this.ctx = new AC(); } catch (e) { return; }
-                }
-                if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-            },
-            tone(freq, endFreq, dur, type, vol, delay) {
-                if (this.muted) return;
-                this.unlock();
-                if (!this.ctx) return;
-                const t = this.ctx.currentTime + (delay || 0);
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = type || 'square';
-                osc.frequency.setValueAtTime(freq, t);
-                if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
-                gain.gain.setValueAtTime(0.0001, t);
-                gain.gain.linearRampToValueAtTime(vol || 0.07, t + 0.006);
-                gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-                osc.connect(gain); gain.connect(this.ctx.destination);
-                osc.start(t); osc.stop(t + dur + 0.02);
-            },
-            noise(dur, vol, cutoff) {
-                if (this.muted) return;
-                this.unlock();
-                if (!this.ctx) return;
-                const c = this.ctx, len = Math.floor(c.sampleRate * dur);
-                const buf = c.createBuffer(1, len, c.sampleRate), data = buf.getChannelData(0);
-                for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-                const src = c.createBufferSource(), gain = c.createGain(), filter = c.createBiquadFilter();
-                filter.type = 'lowpass'; filter.frequency.setValueAtTime(cutoff || 1800, c.currentTime);
-                filter.frequency.exponentialRampToValueAtTime(180, c.currentTime + dur);
-                gain.gain.setValueAtTime(vol || 0.12, c.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
-                src.buffer = buf; src.connect(filter); filter.connect(gain); gain.connect(c.destination);
-                src.start(); src.stop(c.currentTime + dur + 0.02);
-            },
-            shoot() { this.noise(0.07, 0.14, 2600); this.tone(220, 70, 0.08, 'sawtooth', 0.07); },
-            hit(head) {
-                this.tone(head ? 1100 : 760, head ? 1500 : 980, 0.06, 'square', 0.07);
-                if (head) this.tone(1500, 1900, 0.07, 'triangle', 0.05, 0.05);
-            },
-            kill() {
-                [523, 784, 1046].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.06, i * 0.06));
-            },
-            hurt() { this.noise(0.18, 0.2, 900); this.tone(160, 55, 0.22, 'sawtooth', 0.1); },
-            pickup() { [523, 659, 880].forEach((f, i) => this.tone(f, f, 0.08, 'triangle', 0.06, i * 0.05)); },
-            jump() { this.tone(220, 420, 0.1, 'square', 0.05); },
-            toggle() {
-                this.muted = !this.muted;
-                if (!this.muted) { this.unlock(); this.tone(660, 880, 0.07, 'square', 0.05); }
-                return this.muted;
-            }
-        };
-        function buzz(pattern) {
-            if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
-        }
-
-        const WAYPOINTS = [];
-        for(let x = -90; x <= 90; x += 45) {
-            for(let z = -90; z <= 90; z += 45) {
-                WAYPOINTS.push(new THREE.Vector3(x, 1.5, z));
-            }
-        }
-
-        let camera, scene, renderer, controls;
-        let prevTime = performance.now();
-        let velocity = new THREE.Vector3();
-        let direction = new THREE.Vector3();
-        
-        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = false, isShooting = false;
-        let isMobile = false; 
-        
-        let touchLookId = null, lastTouchX = 0, lastTouchY = 0, isLooking = false;
-        let raycaster = new THREE.Raycaster();
-        let eulerRot = new THREE.Euler(0,0,0, 'YXZ'); 
-
-        const walls = []; 
-        const mapItems = { walls: [] }; 
-        const entities = []; 
-        const tracers = []; 
-        const pickups = []; 
-        const hitMarkers = []; 
-
-        let playerEntity;
-        let gameActive = false;
-        let matchTimer = CONFIG.matchDuration; 
-        let blueTeamKills = 0; let redTeamKills = 0;
-        let lastTimerSecond = -1;
-
-        const blocker = document.getElementById('blocker');
-        const uiLayer = document.getElementById('ui-layer');
-        const healthBar = document.getElementById('health-bar');
-        const healthText = document.getElementById('health-text');
-        const dmgIndicatorContainer = document.getElementById('damage-indicator-container');
-        
-        const statK = document.getElementById('stat-k');
-        const statD = document.getElementById('stat-d');
-        const statA = document.getElementById('stat-a');
-
-        const killfeed = document.getElementById('killfeed');
-        const screenFlash = document.getElementById('screen-flash');
-        
-        const deathScreen = document.getElementById('death-screen');
-        const pauseScreen = document.getElementById('pause-screen');
-        const endScreen = document.getElementById('end-screen');
-        const respawnTimerEl = document.getElementById('respawn-timer');
-        
-        const btnStart = document.getElementById('btn-start');
-        const btnPause = document.getElementById('btn-pause');
-        const btnResume = document.getElementById('btn-resume');
-        
-        const minimapCanvas = document.getElementById('minimap');
-        const minimapCtx = minimapCanvas.getContext('2d');
-        
-        const joystickZone = document.getElementById('joystick-zone');
-        const joystickStick = document.getElementById('joystick-stick');
-        let joystickId = null, joystickOrigin = { x: 0, y: 0 }, joystickRadius = 60;
-
-        const crosshair = document.getElementById('crosshair');
-        const hitmarkerEl = document.getElementById('hitmarker');
-        const shotFeedbackEl = document.getElementById('shot-feedback');
-        const btnMute = document.getElementById('btn-mute');
-        let hitmarkerTimer = null, feedbackTimer = null, crosshairTimer = null;
-        let weaponGroup = null, muzzleFlash = null, weaponKick = 0;
-        const impacts = [];
-
-        function showShotFeedback(text, kind) {
-            shotFeedbackEl.textContent = text;
-            shotFeedbackEl.className = 'show' + (kind ? ' ' + kind : '');
-            clearTimeout(feedbackTimer);
-            feedbackTimer = setTimeout(() => { shotFeedbackEl.className = ''; }, 650);
-        }
-        function showHitmarker(kind) {
-            hitmarkerEl.className = 'show' + (kind ? ' ' + kind : '');
-            clearTimeout(hitmarkerTimer);
-            hitmarkerTimer = setTimeout(() => { hitmarkerEl.className = ''; }, 180);
-        }
-        function pulseCrosshair() {
-            crosshair.classList.add('firing');
-            clearTimeout(crosshairTimer);
-            crosshairTimer = setTimeout(() => crosshair.classList.remove('firing'), 70);
-        }
-        function addImpact(point, color) {
-            if (impacts.length > 24) {
-                const old = impacts.shift();
-                scene.remove(old.mesh); old.mesh.geometry.dispose(); old.mesh.material.dispose();
-            }
-            const mesh = new THREE.Mesh(
-                new THREE.BoxGeometry(0.35, 0.35, 0.35),
-                new THREE.MeshBasicMaterial({ color: color || 0xffe066, transparent: true, opacity: 1 })
-            );
-            mesh.position.copy(point);
-            scene.add(mesh);
-            impacts.push({ mesh: mesh, life: 0.18 });
-        }
-
-        // Fungsi Global Deteksi Tembok
-        function checkWallCollision(newPos, radius) {
-            const checkY = newPos.y < 2 ? newPos.y : 1; 
-            const box = new THREE.Box3().setFromCenterAndSize(
-                new THREE.Vector3(newPos.x, checkY, newPos.z), new THREE.Vector3(radius*1.8, 2, radius*1.8) 
-            );
-            return walls.some(wall => box.intersectsBox(wall));
-        }
-
-        class Entity {
-            constructor(isPlayer, team, name) {
-                this.isPlayer = isPlayer; this.team = team; this.name = name;
-                this.hp = CONFIG.maxHealth; this.mesh = null; this.radius = 1.2; this.height = 3;
-                this.lastShot = 0; this.isDead = false; this.velocityY = 0; this.canJump = true;
-                this.aiState = 'PATROL'; this.target = null; this.waypoint = null; this.moveTarget = new THREE.Vector3();
-                this.lastAIUpdate = 0; this.nextActionTime = 0; this.strafeVector = new THREE.Vector3(); 
-                this.lastPos = new THREE.Vector3(); this.stuckTimer = 0; this.respawnInterval = null; 
-                this.kills = 0; this.deaths = 0; this.assists = 0; this.recentAttackers = new Set(); 
-                
-                this.dashEndTime = 0;
-                this.hpBar = null; this.hpCtx = null;
-            }
-
-            spawn() {
-                this.hp = CONFIG.maxHealth; this.isDead = false; this.velocityY = 0;
-                this.aiState = 'PATROL'; this.target = null; this.waypoint = null; this.recentAttackers.clear(); 
-                this.stuckTimer = 0; this.dashEndTime = 0;
-                if (this.hpBar) { this.hpBar.visible = true; this.updateHealthBar(); }
-                
-                const zPos = this.team === 'blue' ? 105 : -105;
-                const xPos = (Math.random() - 0.5) * 60; 
-                
-                if (this.isPlayer) {
-                    camera.position.set(xPos, this.height, zPos);
-                    eulerRot.set(0, this.team === 'blue' ? 0 : Math.PI, 0);
-                    camera.quaternion.setFromEuler(eulerRot);
-                    this.updateHUD(); deathScreen.style.display = 'none';
-                    if (this.respawnInterval) clearInterval(this.respawnInterval);
-                } else {
-                    this.mesh.position.set(xPos, this.height/2, zPos);
-                    this.mesh.visible = true; this.pickRandomWaypoint();
-                }
-            }
-
-            pickRandomWaypoint() {
-                let valid = false;
-                let w = new THREE.Vector3();
-                let attempts = 0;
-                
-                // Cari waypoint yang aman dari tembok
-                while (!valid && attempts < 15) {
-                    w = WAYPOINTS[Math.floor(Math.random() * WAYPOINTS.length)].clone();
-                    w.x += (Math.random() - 0.5) * 20; 
-                    w.z += (Math.random() - 0.5) * 20;
-                    
-                    if (typeof checkWallCollision === 'function') {
-                        if (!checkWallCollision(new THREE.Vector3(w.x, 1.5, w.z), this.radius * 2.0)) {
-                            valid = true;
-                        }
-                    } else {
-                        valid = true; 
-                    }
-                    attempts++;
-                }
-                
-                this.waypoint = w; 
-                this.moveTarget.copy(w);
-            }
-
-            takeDamage(amount, attacker) {
-                if (this.isDead || !gameActive || matchTimer <= 0) return;
-                this.hp -= amount;
-                if (attacker && attacker !== this) this.recentAttackers.add(attacker);
-
-                if (this.isPlayer) {
-                    this.updateHUD(); showFlash('rgba(255, 0, 0, 0.4)');
-                    AudioFX.hurt(); buzz(35);
-                    if (attacker) showHitIndicator(attacker.mesh.position);
-                } else {
-                    this.updateHealthBar();
-                    // Hanya serang jika tidak sedang berusaha keluar dari tembok (UNSTUCK)
-                    if (attacker && !attacker.isDead && this.aiState !== 'UNSTUCK') { 
-                        this.aiState = 'COMBAT'; this.target = attacker; this.nextActionTime = performance.now(); 
-                    }
-                }
-                if (this.hp <= 0) this.die(attacker);
-            }
-
-            die(attacker) {
-                this.isDead = true; this.hp = 0; this.deaths++;
-                
-                if (attacker) {
-                    attacker.kills++;
-                    if (attacker.team === 'blue') blueTeamKills++; else redTeamKills++;
-                    if (attacker.isPlayer) {
-                        attacker.updateKDA();
-                        AudioFX.kill(); buzz([25, 20, 45]);
-                        showHitmarker('kill'); showShotFeedback('KILL', 'kill');
-                    }
-                    updateTopBarUI();
-
-                    if (blueTeamKills >= CONFIG.maxKills || redTeamKills >= CONFIG.maxKills) { endMatch(); return; }
-                }
-
-                this.recentAttackers.forEach(atk => {
-                    if (atk !== attacker && atk !== this) { atk.assists++; if (atk.isPlayer) atk.updateKDA(); }
-                });
-
-                if (this.hpBar) this.hpBar.visible = false;
-                if (this.isPlayer) {
-                    this.updateKDA(); this.updateHUD(); showFlash('rgba(255, 0, 0, 0.8)');
-                    buzz([40, 30, 60]);
-                    deathScreen.style.display = 'flex'; let timeLeft = 3; respawnTimerEl.innerText = timeLeft;
-                    
-                    if (this.respawnInterval) clearInterval(this.respawnInterval);
-                    this.respawnInterval = setInterval(() => {
-                        timeLeft--;
-                        if (timeLeft > 0) respawnTimerEl.innerText = timeLeft;
-                        else { clearInterval(this.respawnInterval); if(matchTimer > 0 && gameActive) this.spawn(); }
-                    }, 1000);
-                } else {
-                    this.mesh.visible = false; 
-                    if(matchTimer > 0 && gameActive) setTimeout(() => { this.spawn(); }, 3000); 
-                }
-
-                const attackerColor = attacker ? (attacker.team === 'blue' ? 'team-blue' : 'team-red') : '';
-                const attackerName = attacker ? attacker.name : 'Sistem';
-                const victimColor = this.team === 'blue' ? 'team-blue' : 'team-red';
-                addLog(`<span class="${attackerColor}">${attackerName}</span> 🔪 <span class="${victimColor}">${this.name}</span>`);
-            }
-
-            updateHUD() {
-                healthText.innerText = `HP: ${Math.max(0, Math.round(this.hp))}`;
-                healthBar.style.width = `${Math.max(0, (this.hp / CONFIG.maxHealth) * 100)}%`;
-                healthBar.style.backgroundColor = this.hp <= 30 ? '#e74c3c' : '#2ecc71';
-                if (this.hpBar) this.updateHealthBar();
-            }
-
-            updateHealthBar() {
-                if (!this.hpCtx) return;
-                const ctx = this.hpCtx, w = 64, h = 10;
-                ctx.fillStyle = 'rgba(0,0,0,0.75)';
-                ctx.fillRect(0, 0, w, h);
-                ctx.fillStyle = this.team === 'blue' ? '#3498db' : '#e74c3c';
-                ctx.fillRect(1, 1, Math.max(0, Math.round((w - 2) * this.hp / CONFIG.maxHealth)), h - 2);
-                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-                ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-                this.hpBar.material.map.needsUpdate = true;
-            }
-
-            updateKDA() { statK.innerText = this.kills; statD.innerText = this.deaths; statA.innerText = this.assists; }
-        }
-
-        function updateLayout() {
-            isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
-            
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const isPortrait = h > w; 
-
-            let gameW = w;
-            let gameH = h;
-            let padHeight = 0;
-
-            if (isMobile) {
-                if (isPortrait) {
-                    document.body.className = 'mode-mobile-port';
-                    gameH = w; 
-                    if (gameH > h * 0.60) gameH = h * 0.60; 
-                    
-                    padHeight = h - gameH;
-                    document.getElementById('control-pad').style.display = 'block';
-                    document.getElementById('control-pad').style.height = padHeight + 'px';
-                    document.documentElement.style.setProperty('--pad-height', padHeight + 'px');
-                } else {
-                    document.body.className = 'mode-mobile-land';
-                    document.getElementById('control-pad').style.display = 'none';
-                }
-            } else {
-                document.body.className = 'mode-pc';
-                document.getElementById('control-pad').style.display = 'none';
-            }
-
-            const gameContainer = document.getElementById('game-container');
-            gameContainer.style.width = gameW + 'px';
-            gameContainer.style.height = gameH + 'px';
-            
-            const uiLayerDOM = document.getElementById('ui-layer');
-            uiLayerDOM.style.width = gameW + 'px';
-            uiLayerDOM.style.height = gameH + 'px';
-
-            if (camera && renderer) {
-                camera.aspect = gameW / gameH;
-                camera.updateProjectionMatrix();
-                renderer.setSize(gameW, gameH);
-                renderer.render(scene, camera); 
-            }
-        }
-
-        function init() {
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87CEEB);
-            scene.fog = new THREE.Fog(0x87CEEB, 40, 300);
-
-            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.y = 3;
-
-            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.7);
-            hemiLight.position.set(0, 200, 0); scene.add(hemiLight);
-
-            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-            dirLight.position.set(100, 100, 50); dirLight.castShadow = true; scene.add(dirLight);
-
-            controls = new PointerLockControls(camera, document.body);
-            const onMouseMoveBind = controls.onMouseMove.bind(controls);
-
-            document.addEventListener('pointerlockchange', () => {
-                if (document.pointerLockElement === document.body) {
-                    controls.isLocked = true;
-                    document.addEventListener('mousemove', onMouseMoveBind);
-                    if (pauseScreen.style.display === 'flex' && matchTimer > 0 && blueTeamKills < CONFIG.maxKills && redTeamKills < CONFIG.maxKills) { resumeGame(); }
-                } else {
-                    controls.isLocked = false;
-                    document.removeEventListener('mousemove', onMouseMoveBind);
-                    if(!isMobile && gameActive && matchTimer > 0) { pauseGame(); }
-                }
-            });
-
-            btnStart.addEventListener('click', startGame);
-            btnPause.addEventListener('click', pauseGame);
-            btnResume.addEventListener('click', resumeGame);
-
-            const applyMuteUI = () => { btnMute.classList.toggle('muted', AudioFX.muted); btnMute.textContent = AudioFX.muted ? '✕' : '♪'; };
-            const onMute = (e) => { e.preventDefault(); e.stopPropagation(); AudioFX.toggle(); applyMuteUI(); };
-            btnMute.addEventListener('touchstart', onMute, { passive: false });
-            btnMute.addEventListener('click', onMute);
-
-            buildMap();
-            createPickups();
-
-            playerEntity = new Entity(true, 'blue', 'Kamu'); entities.push(playerEntity);
-            createPlayerWeapon(); 
-            createBots(); 
-
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            document.getElementById('game-container').appendChild(renderer.domElement);
-
-            updateLayout();
-            window.addEventListener('resize', updateLayout);
-            
-            setupControls();
-            updateTopBarUI();
-            
-            animate();
-        }
-
-        function startGame() {
-            AudioFX.unlock();
-            blocker.style.display = 'none'; uiLayer.style.display = 'block'; deathScreen.style.display = 'none'; 
-            gameActive = true; matchTimer = CONFIG.matchDuration; blueTeamKills = 0; redTeamKills = 0;
-            
-            hitMarkers.length = 0; dmgIndicatorContainer.innerHTML = '';
-            
-            if (playerEntity && playerEntity.respawnInterval) clearInterval(playerEntity.respawnInterval);
-            
-            entities.forEach(e => e.spawn()); pickups.forEach(p => spawnPickup(p));
-            prevTime = performance.now();
-            
-            if (!isMobile) safeLock(true);
-        }
-
-        function safeLock(lock) {
-            try {
-                const p = lock ? document.body.requestPointerLock() : document.exitPointerLock();
-                if (p && p.catch) p.catch(() => {});
-            } catch (e) {}
-        }
-
-        function pauseGame() {
-            if(!gameActive || matchTimer <= 0) return;
-            gameActive = false; pauseScreen.style.display = 'flex';
-            if(!isMobile) safeLock(false);
-        }
-
-        function resumeGame() {
-            if(matchTimer <= 0) return;
-            pauseScreen.style.display = 'none';
-            if(!isMobile) { safeLock(true); } 
-            else { gameActive = true; prevTime = performance.now(); }
-        }
-
-        function endMatch() {
-            gameActive = false;
-            if(!isMobile) safeLock(false);
-            
-            uiLayer.style.display = 'none';
-            document.getElementById('touch-camera-area').style.display = 'none';
-            
-            const endTitle = document.getElementById('end-title');
-            const rankingList = document.getElementById('ranking-list');
-            endScreen.style.display = 'flex';
-            
-            let winTeam = 'draw';
-            if (blueTeamKills > redTeamKills) winTeam = 'blue';
-            else if (redTeamKills > blueTeamKills) winTeam = 'red';
-            
-            if (winTeam === 'draw') {
-                endTitle.innerText = "SERI!"; endTitle.style.color = "#fff";
-                rankingList.innerHTML = "<p style='text-align:center;'>Skor imbang. Tidak ada MVP.</p>";
-                return;
-            }
-            
-            endTitle.innerText = winTeam === 'blue' ? "TIM BIRU MENANG!" : "TIM MERAH MENANG!";
-            endTitle.style.color = winTeam === 'blue' ? "#3498db" : "#e74c3c";
-            
-            let winEntities = entities.filter(e => e.team === winTeam);
-            winEntities.forEach(e => { e.score = (e.kills * 10) + (e.assists * 5) - (e.deaths * 2); });
-            winEntities.sort((a, b) => b.score - a.score);
-            
-            const ranks = [
-                { name: 'MVP 👑', color: '#f1c40f' }, { name: 'Diamond 💎', color: '#00cec9' },
-                { name: 'Gold 🥇', color: '#f39c12' }, { name: 'Silver 🥈', color: '#bdc3c7' }, { name: 'Bronze 🥉', color: '#cd7f32' }
-            ];
-            const fallbackRank = { name: 'Noob 😹', color: '#7f8c8d' };
-            
-            let html = '<table class="rank-table">';
-            html += '<tr><th>Rank</th><th>Nama</th><th>Score</th><th>K/D/A</th></tr>';
-            
-            winEntities.forEach((e, i) => {
-                let rankData = i < ranks.length ? ranks[i] : fallbackRank;
-                let rankStr = `<span style="color:${rankData.color}; font-weight:bold;">${rankData.name}</span>`;
-                let nameStr = e.isPlayer ? `<b>${e.name}</b>` : e.name;
-                let rowClass = e.isPlayer ? 'class="rank-row-kamu"' : '';
-                html += `<tr ${rowClass}><td>${rankStr}</td><td>${nameStr}</td><td>${e.score}</td><td>${e.kills} / ${e.deaths} / ${e.assists}</td></tr>`;
-            });
-            html += '</table>'; rankingList.innerHTML = html;
-        }
-
-        function updateTopBarUI() {
-            document.getElementById('score-blue').innerText = blueTeamKills; document.getElementById('score-red').innerText = redTeamKills;
-            let m = Math.floor(matchTimer / 60); let s = Math.floor(matchTimer % 60);
-            document.getElementById('match-timer').innerText = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
-        }
-
-        function showFlash(colorStr) {
-            screenFlash.style.background = `radial-gradient(circle, transparent 40%, ${colorStr} 100%)`;
-            screenFlash.style.opacity = 1; setTimeout(() => { screenFlash.style.opacity = 0; }, 150);
-        }
-
-        function showHitIndicator(attackerPos) {
-            let mark = document.createElement('div'); mark.className = 'hit-mark';
-            dmgIndicatorContainer.appendChild(mark); hitMarkers.push({ pos: attackerPos.clone(), el: mark, life: 1.5 });
-        }
-
-        function addLog(htmlMsg) {
-            const msg = document.createElement('div'); msg.className = 'kill-msg'; msg.innerHTML = htmlMsg;
-            killfeed.appendChild(msg); setTimeout(() => { if(msg.parentNode) killfeed.removeChild(msg); }, 4000);
-        }
-
-        function createPlayerWeapon() {
-            weaponGroup = new THREE.Group();
-            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.7), new THREE.MeshPhongMaterial({color: 0x333333}));
-            barrel.position.set(0, 0, -0.2); barrel.castShadow = true;
-            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.15), new THREE.MeshPhongMaterial({color: 0x222222}));
-            grip.position.set(0, -0.2, 0.1); grip.rotation.x = Math.PI / 8;
-            muzzleFlash = new THREE.Mesh(
-                new THREE.BoxGeometry(0.32, 0.32, 0.32),
-                new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95 })
-            );
-            muzzleFlash.position.set(0, 0.02, -0.62);
-            muzzleFlash.visible = false;
-            weaponGroup.add(barrel); weaponGroup.add(grip); weaponGroup.add(muzzleFlash);
-            weaponGroup.position.set(0.3, -0.3, -0.6); 
-            camera.add(weaponGroup); scene.add(camera); 
-        }
-
-        function buildMap() {
-            const floor = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({color: 0x4a4a4a}));
-            floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-
-            function createWall(x, y, z, w, h, d, color=0x888888, isBase=false) {
-                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({color: color}));
-                mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true;
-                scene.add(mesh); walls.push(new THREE.Box3().setFromObject(mesh)); mapItems.walls.push({ x, z, w, d, isBase, color });
-            }
-
-            const b = CONFIG.mapBoundary;
-            
-            createWall(0, 10, -b, b*2, 20, 2, 0x333333); createWall(0, 10, b, b*2, 20, 2, 0x333333);  
-            createWall(-b, 10, 0, 2, 20, b*2, 0x333333); createWall(b, 10, 0, 2, 20, b*2, 0x333333);  
-            
-            createWall(0, 6, 0, 20, 12, 20, 0xaaaaaa);
-            
-            createWall(-35, 5, -35, 15, 10, 15); createWall(35, 5, -35, 15, 10, 15);
-            createWall(-35, 5, 35, 15, 10, 15); createWall(35, 5, 35, 15, 10, 15);
-            
-            createWall(-70, 4, 0, 10, 8, 40, 0x777777);
-            createWall(70, 4, 0, 10, 8, 40, 0x777777);
-            createWall(0, 4, -70, 40, 8, 10, 0x777777);
-            createWall(0, 4, 70, 40, 8, 10, 0x777777);
-
-            const obstacleCoords = [
-                [-60, -60], [60, -60], [-60, 60], [60, 60],
-                [-85, -20], [85, 20], [-20, 85], [20, -85],
-                [-50, -90], [50, 90]
-            ];
-            obstacleCoords.forEach(c => {
-                createWall(c[0], 3, c[1], 12, 6, 12, Math.random() > 0.5 ? 0x888888 : 0x666666);
-            });
-
-            createWall(-20, 3, 110, 15, 6, 4, 0x3498db, true); 
-            createWall(20, 3, 110, 15, 6, 4, 0x3498db, true);
-
-            createWall(-20, 3, -110, 15, 6, 4, 0xe74c3c, true); 
-            createWall(20, 3, -110, 15, 6, 4, 0xe74c3c, true);
-        }
-
-        function createPickups() {
-            for(let i=0; i<8; i++) { 
-                const group = new THREE.Group();
-                const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), new THREE.MeshPhongMaterial({ color: 0x00ff00, emissive: 0x008800, transparent: true, opacity: 0.8 }));
-                const crossMat = new THREE.MeshBasicMaterial({color: 0xffffff});
-                const cross1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.4), crossMat);
-                const cross2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.4), crossMat); cross2.rotation.y = Math.PI / 2;
-                const cross3 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.4), crossMat); cross3.rotation.z = Math.PI / 2;
-                group.add(box); group.add(cross1); group.add(cross2); group.add(cross3); scene.add(group);
-                pickups.push({ mesh: group, active: false, respawnTime: 0, baseY: 1.2, angle: Math.random() * Math.PI });
-            }
-        }
-
-        function spawnPickup(p) {
-            p.active = true; p.mesh.visible = true;
-            const b = CONFIG.mapBoundary - 10; let valid = false;
-            while(!valid) {
-                p.mesh.position.set((Math.random() - 0.5) * 2 * b, p.baseY, (Math.random() - 0.5) * 2 * b);
-                valid = !checkWallCollision(p.mesh.position, 1);
-            }
-        }
-
-        function updatePickups(delta, time) {
-            pickups.forEach(p => {
-                if (p.active) {
-                    p.angle += delta * 1.5; p.mesh.rotation.y = p.angle; p.mesh.rotation.x = Math.sin(p.angle) * 0.2;
-                    p.mesh.position.y = p.baseY + Math.sin(p.angle * 3) * 0.2; 
-                    for (let e of entities) {
-                        if (!e.isDead && e.hp < CONFIG.maxHealth) {
-                            const ePos = e.isPlayer ? camera.position : e.mesh.position;
-                            if (p.mesh.position.distanceTo(ePos) < 3.0) {
-                                e.hp = Math.min(CONFIG.maxHealth, e.hp + 25);
-                                if (e.isPlayer) { e.updateHUD(); showFlash('rgba(0, 255, 0, 0.3)'); AudioFX.pickup(); buzz(20); }
-                                addLog(`💚 <span class="${e.team === 'blue' ? 'team-blue' : 'team-red'}">${e.name}</span> +25 HP`);
-                                p.active = false; p.mesh.visible = false; p.respawnTime = time + 10000; break; 
-                            }
-                        }
-                    }
-                } else if (time > p.respawnTime) spawnPickup(p);
-            });
-        }
-
-        function createHealthBar(bot) {
-            const c = document.createElement('canvas');
-            c.width = 64; c.height = 10;
-            bot.hpCtx = c.getContext('2d');
-            const tex = new THREE.CanvasTexture(c);
-            tex.magFilter = THREE.NearestFilter;
-            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-            sprite.scale.set(3.2, 0.5, 1);
-            bot.mesh.add(sprite);
-            sprite.position.set(0, 3.5, 0); // bot mesh origin di tengah badan (y=1.5), jadi 3.5 = di atas kepala
-            bot.hpBar = sprite;
-            bot.updateHealthBar();
-        }
-
-        function createBots() {
-            const botGeo = new THREE.CylinderGeometry( 1, 1, 3, 16 );
-            const blueMat = new THREE.MeshLambertMaterial( { color: 0x3498db } );
-            const redMat = new THREE.MeshLambertMaterial( { color: 0xe74c3c } );
-
-            const totalBots = 13; 
-
-            for (let i = 0; i < totalBots; i++) {
-                const team = i < 6 ? 'blue' : 'red'; 
-                const botNum = i < 6 ? (i + 1) : ((i - 6) + 1); 
-
-                const bot = new Entity(false, team, `${team === 'blue' ? 'Rekan' : 'Musuh'} ${botNum}`);
-                bot.mesh = new THREE.Mesh(botGeo, team === 'blue' ? blueMat : redMat);
-                bot.mesh.castShadow = true; bot.mesh.receiveShadow = true;
-                
-                const visor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), new THREE.MeshBasicMaterial({color: 0x222222}));
-                visor.position.set(0, 1, -0.1); bot.mesh.add(visor);
-                
-                scene.add(bot.mesh); entities.push(bot);
-                createHealthBar(bot);
-            }
-        }
-
-        function setupControls() {
-            joystickZone.addEventListener('touchstart', (e) => {
-                e.preventDefault(); joystickId = e.changedTouches[0].identifier;
-                const rect = joystickZone.getBoundingClientRect(); joystickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-                updateJoystick(e.changedTouches[0]);
-            });
-            joystickZone.addEventListener('touchmove', (e) => {
-                e.preventDefault(); for(let t of e.changedTouches) if(t.identifier === joystickId) updateJoystick(t);
-            });
-            const resetJoystick = (e) => {
-                e.preventDefault(); for(let t of e.changedTouches) {
-                    if(t.identifier === joystickId) { joystickId = null; joystickStick.style.transform = `translate(-50%, -50%)`; moveForward = moveBackward = moveLeft = moveRight = false; }
-                }
-            };
-            joystickZone.addEventListener('touchend', resetJoystick); joystickZone.addEventListener('touchcancel', resetJoystick);
-
-            function updateJoystick(touch) {
-                let dx = touch.clientX - joystickOrigin.x, dy = touch.clientY - joystickOrigin.y;
-                let dist = Math.sqrt(dx*dx + dy*dy);
-                if (dist > joystickRadius) { dx = dx * joystickRadius / dist; dy = dy * joystickRadius / dist; }
-                joystickStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-                const normX = dx / joystickRadius, normY = dy / joystickRadius;
-                moveRight = normX > 0.2; moveLeft = normX < -0.2; moveBackward = normY > 0.2; moveForward = normY < -0.2;
-            }
-
-            const camArea = document.getElementById('touch-camera-area');
-            camArea.addEventListener('touchstart', (e) => { 
-                e.preventDefault(); AudioFX.unlock(); touchLookId = e.changedTouches[0].identifier; lastTouchX = e.changedTouches[0].clientX; lastTouchY = e.changedTouches[0].clientY; isLooking = true; isShooting = true;
-            });
-            
-            camArea.addEventListener('touchmove', (e) => {
-                e.preventDefault(); if (!isLooking || !gameActive || playerEntity.isDead) return;
-                for(let t of e.changedTouches) {
-                    if(t.identifier === touchLookId) {
-                        eulerRot.setFromQuaternion(camera.quaternion); 
-                        eulerRot.y -= (t.clientX - lastTouchX) * 0.005; eulerRot.x -= (t.clientY - lastTouchY) * 0.005;
-                        eulerRot.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, eulerRot.x)); camera.quaternion.setFromEuler(eulerRot);
-                        lastTouchX = t.clientX; lastTouchY = t.clientY;
-                    }
-                }
-            });
-            
-            const resetCam = (e) => { e.preventDefault(); for(let t of e.changedTouches) { if(t.identifier===touchLookId) { isLooking=false; isShooting = false; }}};
-            camArea.addEventListener('touchend', resetCam); camArea.addEventListener('touchcancel', resetCam);
-
-            document.getElementById('btn-jump').addEventListener('touchstart', (e) => { 
-                e.preventDefault(); if(gameActive && canJump && !playerEntity.isDead) { velocity.y += CONFIG.jumpForce; canJump = false; AudioFX.jump(); }
-            });
-
-            document.addEventListener('keydown', (e) => {
-                if(!gameActive || playerEntity.isDead) return;
-                switch(e.code) { case 'KeyW': moveForward = true; break; case 'KeyA': moveLeft = true; break; case 'KeyS': moveBackward = true; break; case 'KeyD': moveRight = true; break; case 'Space': if(canJump) { velocity.y += CONFIG.jumpForce; canJump = false; AudioFX.jump(); } break; }
-            });
-            document.addEventListener('keyup', (e) => { switch(e.code) { case 'KeyW': moveForward = false; break; case 'KeyA': moveLeft = false; break; case 'KeyS': moveBackward = false; break; case 'KeyD': moveRight = false; break; }});
-            document.addEventListener('mousedown', (e) => { if(gameActive && controls.isLocked && e.button===0) isShooting=true; });
-            document.addEventListener('mouseup', (e) => { if(e.button===0) isShooting=false; });
-        }
-
-        function attemptShoot() {
-            if (!gameActive || playerEntity.isDead) return;
-            if (performance.now() - playerEntity.lastShot < CONFIG.fireRate) return;
-            shootWeapon(playerEntity, new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize());
-        }
-
-        function shootWeapon(attacker, dirVector) {
-            attacker.lastShot = performance.now();
-            let origin = new THREE.Vector3();
-            if (attacker.isPlayer) camera.getWorldPosition(origin); else { origin.copy(attacker.mesh.position); origin.y += 1.0; }
-
-            if (attacker.isPlayer) {
-                AudioFX.shoot(); buzz(12); pulseCrosshair();
-                weaponKick = 0.16;
-                if (muzzleFlash) { muzzleFlash.visible = true; muzzleFlash.material.opacity = 0.95; muzzleFlash.rotation.z = Math.random() * Math.PI; }
-            }
-
-            raycaster.set(origin, dirVector);
-            const shootables = scene.children.filter(c => c.geometry && c.geometry.type === "BoxGeometry");
-            entities.forEach(e => { if (!e.isPlayer && !e.isDead && e !== attacker) shootables.push(e.mesh); });
-
-            const intersects = raycaster.intersectObjects(shootables);
-            let endPoint = origin.clone().add(dirVector.clone().multiplyScalar(80)); 
-
-            if (intersects.length > 0) {
-                const first = intersects[0];
-                endPoint = first.point;
-                const hitBot = entities.find(e => e.mesh === first.object);
-                if (hitBot && hitBot.team !== attacker.team) {
-                    // Kepala bot ada di bagian atas silinder (local y > 0.75)
-                    const localY = first.point.clone().sub(hitBot.mesh.position).y;
-                    const headshot = localY > 0.75;
-                    const killed = hitBot.hp <= (headshot ? CONFIG.weaponDamage * 2 : CONFIG.weaponDamage);
-                    hitBot.takeDamage(headshot ? CONFIG.weaponDamage * 2 : CONFIG.weaponDamage, attacker);
-                    if (attacker.isPlayer) {
-                        AudioFX.hit(headshot);
-                        showHitmarker(headshot ? 'head' : (killed ? 'kill' : ''));
-                        if (headshot) showShotFeedback('HEADSHOT', 'head');
-                        buzz(headshot ? 30 : 18);
-                    }
-                } else if (attacker.isPlayer) {
-                    addImpact(first.point, 0xffe066);
-                }
-            }
-
-            let drawStart = origin.clone(); drawStart.y -= 0.3;
-            if(attacker.isPlayer) drawStart.add(new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).multiplyScalar(0.3));
-            
-            const mat = new THREE.LineBasicMaterial({ color: 0xffff00, transparent: true, opacity: 1, linewidth: 2 });
-            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([drawStart, endPoint]), mat);
-            scene.add(line); tracers.push({ mesh: line, life: 1.0 });
-        }
-
-        // =========================================================================================
-        // LOGIKA AI ANTI-STUCK (REVISI SPEED NORMAL)
-        // =========================================================================================
-        function updateAI(delta, time) {
-            entities.forEach(bot => {
-                if (bot.isPlayer || bot.isDead) return;
-                const botPos = bot.mesh.position;
-
-                // 1. Deteksi Stuck/Nyangkut
-                if (time - bot.lastAIUpdate > 500) {
-                    bot.lastAIUpdate = time + Math.random() * 50; 
-                    
-                    if (botPos.distanceTo(bot.lastPos) < 1.5 && bot.aiState !== 'UNSTUCK') { 
-                        bot.stuckTimer++; 
-                    } else { 
-                        bot.stuckTimer = 0; 
-                    }
-                    bot.lastPos.copy(botPos);
-
-                    // TRIGGER UNSTUCK: Jika nyangkut terdeteksi 1 kali (0.5 Detik)
-                    if (bot.stuckTimer >= 1 && bot.aiState !== 'UNSTUCK') {
-                        bot.aiState = 'UNSTUCK';
-                        bot.pickRandomWaypoint(); // Cari titik random baru yang bukan tembok
-                        bot.dashEndTime = time + 1000; // Berjalan ke titik aman selama 1 detik
-                        bot.stuckTimer = 0;
-                        bot.target = null; // Lupakan target sebentar
-                        
-                        // Lompat biasa untuk membantu lepas dari halangan di tanah
-                        if (bot.canJump) { bot.velocityY = CONFIG.jumpForce; bot.canJump = false; } 
-                    }
-                }
-
-                // 2. Transisi Waktu Unstuck -> Normal
-                if (bot.aiState === 'UNSTUCK') {
-                    if (time > bot.dashEndTime) {
-                        bot.aiState = 'PATROL'; // Selesai jalan keluar, paksa kembali normal
-                    }
-                }
-
-                // 3. Sensor Musuh (Hanya saat tidak sedang lepas dari tembok)
-                if (bot.aiState !== 'UNSTUCK') {
-                    let nearestDist = Infinity; let foundEnemy = null;
-                    entities.forEach(e => {
-                        if (e.team !== bot.team && !e.isDead) {
-                            let targetPos = e.isPlayer ? camera.position : e.mesh.position;
-                            let dist = botPos.distanceTo(targetPos);
-                            if (dist < 100 && dist < nearestDist) { nearestDist = dist; foundEnemy = e; }
-                        }
-                    });
-
-                    if (foundEnemy) { bot.aiState = 'COMBAT'; bot.target = foundEnemy; } 
-                    else { bot.aiState = 'PATROL'; bot.target = null; }
-                }
-
-                // 4. Logika Aksi / Menatap Target berdasarkan State
-                if (bot.aiState === 'UNSTUCK') {
-                    bot.moveTarget.copy(bot.waypoint);
-                    bot.mesh.lookAt(bot.moveTarget.x, botPos.y, bot.moveTarget.z);
-                }
-                else if (bot.aiState === 'COMBAT' && bot.target) {
-                    let targetPos = bot.target.isPlayer ? camera.position.clone() : bot.target.mesh.position.clone();
-                    if(!bot.target.isPlayer) targetPos.y += 1.0;
-
-                    const dist = botPos.distanceTo(targetPos);
-                    const dirToTarget = new THREE.Vector3().subVectors(targetPos, botPos).normalize();
-                    bot.mesh.lookAt(targetPos.x, botPos.y, targetPos.z); 
-
-                    raycaster.set(new THREE.Vector3(botPos.x, botPos.y + 1.0, botPos.z), dirToTarget);
-                    const wallMeshes = scene.children.filter(c => c.geometry && c.geometry.type === "BoxGeometry");
-                    const hitWalls = raycaster.intersectObjects(wallMeshes);
-                    let hasLOS = hitWalls.length === 0 || hitWalls[0].distance >= dist;
-
-                    if (hasLOS) {
-                        if (time > bot.nextActionTime) {
-                            bot.nextActionTime = time + 500 + Math.random() * 1000;
-                            const action = Math.random();
-                            const rightVec = new THREE.Vector3().crossVectors(dirToTarget, new THREE.Vector3(0,1,0)).normalize();
-                            
-                            if (action < 0.4) bot.strafeVector.copy(rightVec); 
-                            else if (action < 0.8) bot.strafeVector.copy(rightVec).negate(); 
-                            else bot.strafeVector.copy(dirToTarget).negate(); 
-                            if (Math.random() < 0.3 && bot.canJump) { bot.velocityY = CONFIG.jumpForce * 0.9; bot.canJump = false; }
-                        }
-                        
-                        bot.moveTarget.copy(botPos).add(bot.strafeVector.clone().multiplyScalar(5));
-
-                        if(time - bot.lastShot >= CONFIG.fireRate * 2.5) { 
-                            const shootDir = dirToTarget.clone();
-                            shootDir.x += (Math.random() - 0.5) * 0.08; shootDir.y += (Math.random() - 0.5) * 0.08;
-                            shootWeapon(bot, shootDir.normalize());
-                            if (bot.target.isPlayer) { 
-                                const line = new THREE.Line3(
-                                    new THREE.Vector3(botPos.x, botPos.y+1.0, botPos.z), 
-                                    new THREE.Vector3(botPos.x, botPos.y+1.0, botPos.z).add(shootDir.multiplyScalar(50))
-                                );
-                                const closest = new THREE.Vector3(); line.closestPointToPoint(targetPos, true, closest);
-                                if(closest.distanceTo(targetPos) < playerEntity.radius * 1.5) bot.target.takeDamage(CONFIG.weaponDamage, bot);
-                            }
-                        }
-                    } else { bot.moveTarget.copy(targetPos); }
-
-                } 
-                else if (bot.aiState === 'PATROL') {
-                    if (bot.hp <= 75) {
-                        let nearestHP = null; let d = Infinity;
-                        pickups.forEach(p => {
-                            if (p.active) { let dist = botPos.distanceTo(p.mesh.position); if (dist < d) { d = dist; nearestHP = p; } }
-                        });
-                        if (nearestHP) bot.waypoint = nearestHP.mesh.position.clone();
-                    }
-                    if (!bot.waypoint || botPos.distanceTo(bot.waypoint) < 4) { bot.pickRandomWaypoint(); }
-                    bot.moveTarget.copy(bot.waypoint); bot.mesh.lookAt(bot.moveTarget.x, botPos.y, bot.moveTarget.z);
-                }
-
-                // 5. Eksekusi Langkah/Movement Aktual
-                if (botPos.distanceTo(bot.moveTarget) > 1.0) {
-                    const moveDir = new THREE.Vector3().subVectors(bot.moveTarget, botPos); moveDir.y = 0; moveDir.normalize();
-                    
-                    // KECEPATAN NORMAL: Tidak ada lagi multiplier lebay, jadi lebih mudah di-aim
-                    const stepX = moveDir.x * CONFIG.botSpeed * delta; 
-                    const stepZ = moveDir.z * CONFIG.botSpeed * delta;
-                    
-                    let movedX = false, movedZ = false;
-                    
-                    if (Math.abs(stepX) > 0.001) {
-                        const testX = botPos.clone(); testX.x += stepX;
-                        if (!checkWallCollision(testX, bot.radius)) { bot.mesh.position.x = testX.x; movedX = true; }
-                    }
-                    
-                    if (Math.abs(stepZ) > 0.001) {
-                        const testZ = botPos.clone(); testZ.z += stepZ;
-                        if (!checkWallCollision(testZ, bot.radius)) { bot.mesh.position.z = testZ.z; movedZ = true; }
-                    }
-                    
-                    if (!movedX && !movedZ && bot.aiState === 'COMBAT') { 
-                        bot.strafeVector.x *= -1; bot.strafeVector.z *= -1; bot.nextActionTime = time; 
-                    }
-                    
-                    if (!movedX && !movedZ && bot.aiState === 'UNSTUCK') {
-                        bot.pickRandomWaypoint();
-                    }
-                }
-                
-                // Eksekusi Gravitasi
-                bot.velocityY -= CONFIG.gravity * delta; bot.mesh.position.y += bot.velocityY * delta;
-                const groundLimit = bot.height / 2;
-                if (bot.mesh.position.y <= groundLimit) { bot.mesh.position.y = groundLimit; bot.velocityY = 0; bot.canJump = true; }
-            });
-        }
-
-        function drawMinimap() {
-            if (!gameActive) return;
-            const w = minimapCanvas.width; const h = minimapCanvas.height; minimapCtx.clearRect(0, 0, w, h);
-            
-            const scale = w / 260; 
-            const offsetX = w / 2; const offsetY = h / 2;
-
-            mapItems.walls.forEach(wall => {
-                const mx = (wall.x - wall.w/2) * scale + offsetX; const my = (wall.z - wall.d/2) * scale + offsetY;
-                if (wall.isBase) minimapCtx.fillStyle = wall.color === 0x3498db ? 'rgba(52, 152, 219, 0.4)' : 'rgba(231, 76, 60, 0.4)';
-                else minimapCtx.fillStyle = 'rgba(150, 150, 150, 0.6)'; 
-                minimapCtx.fillRect(mx, my, wall.w * scale, wall.d * scale);
-            });
-
-            pickups.forEach(p => {
-                if(p.active) { minimapCtx.fillStyle = '#00ff00'; minimapCtx.fillRect((p.mesh.position.x * scale + offsetX) - 3, (p.mesh.position.z * scale + offsetY) - 3, 6, 6); }
-            });
-
-            entities.forEach(e => {
-                if (e.isDead) return;
-                const mx = (e.isPlayer ? camera.position.x : e.mesh.position.x) * scale + offsetX;
-                const my = (e.isPlayer ? camera.position.z : e.mesh.position.z) * scale + offsetY;
-
-                minimapCtx.beginPath(); minimapCtx.arc(mx, my, e.isPlayer ? 4 : 3, 0, Math.PI * 2);
-                minimapCtx.fillStyle = e.isPlayer ? '#2ecc71' : (e.team === 'blue' ? '#3498db' : '#e74c3c'); minimapCtx.fill();
-
-                if (e.isPlayer) {
-                    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-                    minimapCtx.beginPath(); minimapCtx.moveTo(mx, my); minimapCtx.lineTo(mx + dir.x * 12, my + dir.z * 12);
-                    minimapCtx.strokeStyle = '#2ecc71'; minimapCtx.lineWidth = 2; minimapCtx.stroke();
-                }
-            });
-        }
-
-        function updateHitIndicators(delta) {
-            for (let i = hitMarkers.length - 1; i >= 0; i--) {
-                let hm = hitMarkers[i]; hm.life -= delta;
-                if (hm.life <= 0) { hm.el.remove(); hitMarkers.splice(i, 1); } 
-                else {
-                    let dirToAttacker = new THREE.Vector3().subVectors(hm.pos, camera.position); dirToAttacker.y = 0; dirToAttacker.normalize();
-                    let forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); forward.y = 0; forward.normalize();
-                    let cross = new THREE.Vector3().crossVectors(forward, dirToAttacker);
-                    let angle = forward.angleTo(dirToAttacker); let angleDeg = angle * (180 / Math.PI);
-                    if (cross.y > 0) angleDeg = -angleDeg;
-                    hm.el.style.transform = `rotate(${angleDeg}deg)`; hm.el.style.opacity = Math.min(1, hm.life);
-                }
-            }
-        }
-
-        function animate() {
-            requestAnimationFrame( animate );
-            const time = performance.now(); const delta = Math.min(( time - prevTime ) / 1000, 0.1); 
-
-            if (gameActive) {
-                matchTimer -= delta; if (matchTimer <= 0) { matchTimer = 0; endMatch(); }
-                let currentSecond = Math.floor(matchTimer);
-                if (currentSecond !== lastTimerSecond) { updateTopBarUI(); lastTimerSecond = currentSecond; }
-            }
-
-            for (let i = tracers.length - 1; i >= 0; i--) {
-                tracers[i].life -= delta * 8; tracers[i].mesh.material.opacity = tracers[i].life;
-                if (tracers[i].life <= 0) { scene.remove(tracers[i].mesh); tracers.splice(i, 1); }
-            }
-            for (let i = impacts.length - 1; i >= 0; i--) {
-                impacts[i].life -= delta;
-                impacts[i].mesh.material.opacity = Math.max(0, impacts[i].life / 0.18);
-                impacts[i].mesh.scale.setScalar(1 + (0.18 - impacts[i].life) * 4);
-                if (impacts[i].life <= 0) {
-                    scene.remove(impacts[i].mesh); impacts[i].mesh.geometry.dispose(); impacts[i].mesh.material.dispose(); impacts.splice(i, 1);
-                }
-            }
-            if (muzzleFlash && muzzleFlash.visible) {
-                muzzleFlash.material.opacity -= delta * 14;
-                if (muzzleFlash.material.opacity <= 0) muzzleFlash.visible = false;
-            }
-            if (weaponGroup) {
-                weaponKick = Math.max(0, weaponKick - delta * 1.4);
-                weaponGroup.position.set(0.3, -0.3 - weaponKick * 0.25, -0.6 + weaponKick);
-                weaponGroup.rotation.x = weaponKick * 1.2;
-            }
-
-            if ( gameActive && !playerEntity.isDead ) {
-                if(isShooting) attemptShoot();
-                updateAI(delta, time); updatePickups(delta, time); updateHitIndicators(delta); 
-
-                velocity.x -= velocity.x * 10.0 * delta; velocity.z -= velocity.z * 10.0 * delta; velocity.y -= CONFIG.gravity * delta; 
-                direction.z = Number(moveForward) - Number(moveBackward); direction.x = Number(moveRight) - Number(moveLeft); direction.normalize();
-
-                const accel = isMobile ? 350.0 : 450.0;
-                if ( moveForward || moveBackward ) velocity.z -= direction.z * accel * delta;
-                if ( moveLeft || moveRight ) velocity.x -= direction.x * accel * delta;
-
-                const oldPos = camera.position.clone();
-                const dirZ = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); dirZ.y = 0; dirZ.normalize(); 
-                const dirX = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); dirX.y = 0; dirX.normalize();
-
-                const moveVec = new THREE.Vector3(); moveVec.addScaledVector(dirX, -velocity.x * delta); moveVec.addScaledVector(dirZ, -velocity.z * delta);
-
-                camera.position.x += moveVec.x; if(checkWallCollision(camera.position, playerEntity.radius)) { camera.position.x = oldPos.x; velocity.x = 0; }
-                camera.position.z += moveVec.z; if(checkWallCollision(camera.position, playerEntity.radius)) { camera.position.z = oldPos.z; velocity.z = 0; }
-                camera.position.y += ( velocity.y * delta ); if ( camera.position.y < playerEntity.height ) { velocity.y = 0; camera.position.y = playerEntity.height; canJump = true; }
-            }
-            
-            drawMinimap(); prevTime = time; renderer.render( scene, camera );
-        }
-
-        window.onload = init;
-    </script>
+    <div id="toast"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

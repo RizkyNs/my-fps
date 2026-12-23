@@ -1,96 +1,106 @@
-# My FPS — 7v7 Arena Shooter
+# MY FPS — Arena 4v4
 
-Game FPS 7 vs 7 melawan bot AI berbasis **Three.js r128**, dibuat untuk dimainkan langsung di browser — terutama di **HP Android** (portrait maupun landscape) dan juga PC.
+Arena shooter **4 vs 4** melawan bot AI yang cepat dimainkan langsung di browser — terutama di **HP Android (landscape)** dan juga PC. Dibangun dengan **Three.js + Vite**, model bot **GLB** beranimasi, dan seluruh suara dibuat prosedural via Web Audio (tanpa aset audio).
 
-> Dibuat oleh [@rnscuy](https://instagram.com/rnscuy) · Live: [my-fps-ebon.vercel.app](https://my-fps-ebon.vercel.app)
+> Live: [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app) · Dibuat oleh [@rnscuy](https://instagram.com/rnscuy)
 
-## Fitur
+## Fitur Utama
 
-- **Mode 7v7** — 1 pemain + 6 bot sekutu (Tim Biru) vs 7 bot musuh (Tim Merah) dengan AI seimbang.
-- **Aturan match** — durasi 5 menit atau hingga salah satu tim mencapai **150 kill**.
-- **Kontrol ganda** — mouse + keyboard untuk PC, joystick sentuh + geser layar untuk HP (layout otomatis portrait/landscape).
-- **Sistem tempur** — HP 100, damage 25 per tembakan, **headshot damage ×2 (50)**, fire rate 150 ms.
-- **Kesehatan & pickup** — kotak heal hijau memulihkan +25 HP dan muncul kembali setelah 10 detik.
-- **HUD lengkap** — skor tim, timer, HP bar, K/D/A, minimap, killfeed, indikator arah tembakan musuh.
-- **Game feel (update terbaru)**:
-  - Efek suara 8-bit via Web Audio (tembak, kena, headshot, kill, terkena, pickup, lompat) + tombol mute.
-  - Hitmarker di crosshair (putih = kena, emas = headshot, merah = kill) dan popup `HEADSHOT` / `KILL`.
-  - Muzzle flash, recoil senjata, dan efek benturan peluru di tembok.
-  - Health bar di atas kepala setiap bot.
-  - Getaran HP (`navigator.vibrate`) saat menembak, kena, headshot, kill, pickup, dan terkena.
-- **Respawn** — pemain respawn otomatis setelah 3 detik; bot setelah 3 detik.
-- **Layar akhir** — peringkat MVP, Diamond, Gold, Silver, Bronze, dan statistik K/D/A.
+- **Match ringkas 4v4** — kamu + 3 sekutu vs 4 bot musuh. Menang bila mencapai **40 kill** atau skor tertinggi saat **3 menit** habis.
+- **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung masuk layar penuh dan mengunci orientasi landscape (Android Chrome). Ada juga tombol fullscreen manual di sudut kanan atas sejak layar menu.
+- **Kontrol HP yang jelas** — joystick kiri untuk bergerak, geser layar untuk membidik (**tanpa** ikut menembak), tombol **FIRE**, **LOMPAT**, dan **RELOAD** terpisah. (Di PC: WASD + mouse, klik kiri tembak, Spasi lompat, R reload.)
+- **Flow lengkap tanpa reload halaman** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik match terakhir tersimpan di `localStorage`.
+- **Model GLB beranimasi** — bot memakai model robot low-poly `robot.glb` dengan warna tim biru/merah, animasi Idle, Running, Jump, dan Death.
+- **AI dengan pathfinding A*** — bot punya FOV, line-of-sight, reaction time, memori target, strafing, mencari medkit saat HP rendah, dan 3 level kesulitan (Mudah / Sedang / Sulit).
+- **Peta simetris berbasis data** — 3 lane dengan cover, barikade base, base pad biru/merah, dan 6 titik medkit yang di-render ke minimap.
+- **Combat** — hitscan terpadu untuk pemain & bot, **headshot ×2**, magazine 24 peluru + reload, spread saat bergerak/lompat, recoil, muzzle flash, tracer & impact pooling, spawn protection 2,5 detik, health bar bot saat terluka.
+- **Game feel** — hitmarker (putih / emas headshot / merah kill), popup `HEADSHOT` / `KILL` / `+35 HP`, arah serangan, vignette damage, killfeed, getaran HP (haptic), SFX Web Audio, tombol mute.
+- **Pengaturan tersimpan** — sensitivitas aim, volume, kualitas grafis (Auto / Tinggi / Hemat), kesulitan bot, getaran.
+- **Performa mobile** — kualitas grafis adaptif (auto menurunkan resolusi render bila FPS turun), geometry tembok di-merge, effects pooling, minimap 10 Hz, tanpa shadow map.
+
+## Aturan Match
+
+| Item | Nilai |
+| --- | --- |
+| Format | 4v4 (pemain + 3 sekutu vs 4 bot) |
+| Durasi | 3 menit |
+| Target menang | 40 kill |
+| HP | 100 |
+| Damage | 25 (headshot ×2 = 50) |
+| Magazine | 24 peluru · reload 1,15 detik |
+| Respawn | 3 detik + spawn protection 2,5 detik |
+| Medkit | +35 HP, muncul lagi setelah 12 detik |
 
 ## Kontrol
 
-| Platform | Bergerak | Bidik | Tembak | Lompat |
-| --- | --- | --- | --- | --- |
-| **PC** | `W` `A` `S` `D` | Mouse | Klik kiri | `Spasi` |
-| **HP Landscape** | Joystick kiri | Geser area kanan layar | Otomatis saat area kanan disentuh/digeser | Tombol `LOMPAT` |
-| **HP Portrait** | Gamepad bawah (1:1) | Area bidik di gamepad bawah | Otomatis saat area bidik disentuh/digeser | Tombol `LOMPAT` |
+| Platform | Bergerak | Bidik | Tembak | Lompat | Reload |
+| --- | --- | --- | --- | --- | --- |
+| **HP Landscape** | Joystick kiri | Geser layar (area bidik) | Tahan tombol **FIRE** | **LOMPAT** | **RELOAD** |
+| **PC** | `W` `A` `S` `D` | Mouse (klik kanan layar untuk mengunci kursor) | Klik kiri | `Spasi` | `R` |
 
-Tombol `♪` di HUD untuk menonaktifkan/mengaktifkan suara. Tombol `⏸ PAUSE` untuk menjeda pertandingan.
+Tombol di sudut kanan atas: **⏸ Jeda**, **suara (mute)**, **layar penuh**. Di HP portrait akan muncul layar "Putar HP ke landscape"; pertandingan otomatis dijeda bila HP diputar ke portrait.
 
-## Cara Menjalankan
+## Menjalankan Secara Lokal
 
-### Online
-Buka langsung: <https://my-fps-ebon.vercel.app>
+Butuh Node.js ≥ 20.19.
 
-### Lokal
-Karena seluruh game ada di satu file, kamu bisa membukanya langsung:
-
-```powershell
-# Cara 1: buka langsung di browser
-start index.html
-
-# Cara 2: jalankan server lokal (disarankan untuk HP di jaringan yang sama)
-python -m http.server 8080
-# lalu buka http://<IP-PC>:8080 di browser HP
+```bash
+npm install
+npm run dev        # server pengembangan (bisa diakses dari HP di jaringan yang sama)
+npm run build      # build produksi ke folder dist/
+npm run preview    # menyajikan hasil build di http://localhost:4173
 ```
 
-Atau salin folder ini ke HP lalu buka `index.html`.
+Atau buka langsung versi live di [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app).
 
-> **Catatan:** Three.js r128 saat ini dimuat dari CDN (`cdnjs.cloudflare.com`), jadi dibutuhkan koneksi internet saat game pertama kali dibuka. File `three.min.js` lokal sudah tersedia di repo dan bisa dipakai untuk mode offline pada pengembangan berikutnya.
+### Deploy ke Vercel
+
+Repo terhubung ke Vercel; setiap push ke branch `main` otomatis build (`npm run build`) dan deploy ke [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app). Konfigurasi build ada di `vercel.json`.
 
 ## Struktur Proyek
 
 ```
 my-fps/
-├── index.html       # Seluruh game: HTML, CSS, dan JavaScript (gameplay, AI, audio, UI)
-├── three.min.js     # Library Three.js r128 (lokal, belum dipakai — masih via CDN)
-├── README.md        # Dokumentasi utama
+├── index.html                 # shell UI: layar, HUD, tombol
+├── package.json               # Vite + three + font Rajdhani
+├── vite.config.js
+├── vercel.json                # buildCommand + outputDirectory
+├── public/
+│   ├── favicon.svg
+│   └── models/robot.glb       # model bot GLB (CC0)
+├── src/
+│   ├── main.js                # bootstrap: renderer, asset, loop, handler UI
+│   ├── styles.css             # semua styling (menu, HUD, modal, kontrol sentuh)
+│   ├── core/
+│   │   ├── config.js          # tuning gameplay, kesulitan, default settings
+│   │   ├── storage.js         # localStorage (settings & statistik)
+│   │   ├── audio.js           # SFX prosedural Web Audio
+│   │   ├── input.js           # keyboard/mouse + joystick, drag aim, tombol sentuh
+│   │   └── fullscreen.js      # requestFullscreen + orientation lock
+│   ├── game/
+│   │   ├── Game.js            # state machine, match loop, hitscan, respawn, skor
+│   │   ├── combatant.js       # data petarung + health bar sprite
+│   │   ├── models.js          # load & clone GLB, pewarnaan tim, animasi
+│   │   ├── mapData.js         # definisi map, spawn, pickup (data-driven)
+│   │   ├── world.js           # bangun arena, collision, raycast, minimap base
+│   │   ├── effects.js         # pool tracer & impact
+│   │   └── viewmodel.js       # senjata first-person + recoil/reload/muzzle flash
+│   ├── ai/
+│   │   ├── navigation.js      # grid + A* pathfinding
+│   │   └── ai.js              # FOV, LOS, reaction, combat, strafe, heal, patrol
+│   └── ui/
+│       ├── ui.js              # manajemen layar, HUD, hasil, toast
+│       └── minimap.js         # render minimap 10 Hz
 └── docs/
-    └── CHANGELOG.md # Catatan perubahan tiap versi
+    ├── CHANGELOG.md
+    ├── GAME_DESIGN.md
+    ├── ARCHITECTURE.md
+    └── TESTING.md
 ```
 
-## Konfigurasi Utama
+## Kredit & Lisensi
 
-Semua pengaturan gameplay ada di objek `CONFIG` di dalam `index.html`:
-
-```js
-const CONFIG = {
-    playerSpeed: 40.0, botSpeed: 35.0, jumpForce: 16.0, gravity: 45.0,
-    maxHealth: 100, weaponDamage: 25, fireRate: 150,
-    mapBoundary: 120,
-    matchDuration: 300, maxKills: 150
-};
-```
-
-## Teknologi
-
-- [Three.js r128](https://threejs.org/) — rendering 3D WebGL.
-- **Canvas 2D** — minimap dan health bar bot.
-- **Web Audio API** — efek suara prosedural tanpa file audio eksternal.
-- **Vibration API** — haptic feedback di HP yang mendukung.
-- HTML/CSS/JS murni tanpa build step.
-
-## Roadmap
-
-- [ ] Kontrol HP dioptimalkan untuk Samsung Galaxy A14 (tombol tembak terpisah, sensitivitas aim).
-- [ ] Pindah ke `three.min.js` lokal agar bisa dimainkan offline.
-- [ ] Siapkan struktur siap APK Android (Capacitor / WebView).
-- [ ] Variasi peta, model bot lebih menarik, dan senjata tambahan.
-
-## Lisensi
-
-Belum ditentukan. Hubungi pemilik repo untuk penggunaan ulang.
+- Model bot: **RobotExpressive** oleh [Quaternius](https://quaternius.com) (CC0), diambil dari contoh resmi three.js.
+- Font UI: **Rajdhani** (SIL Open Font License) via `@fontsource/rajdhani`.
+- Library: [Three.js](https://threejs.org/) (MIT), [Vite](https://vite.dev/) (MIT).
+- Kode game: dibuat oleh pemilik repo. Belum ada lisensi terbuka eksplisit — hubungi pemilik repo untuk penggunaan ulang.

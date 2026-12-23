@@ -1,0 +1,141 @@
+import '@fontsource/rajdhani/500.css';
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import './styles.css';
+
+import * as THREE from 'three';
+import { storage } from './core/storage.js';
+import { AudioManager } from './core/audio.js';
+import { Input } from './core/input.js';
+import { enterFullscreen, toggleFullscreen } from './core/fullscreen.js';
+import { World } from './game/world.js';
+import { NavGrid } from './ai/navigation.js';
+import { Effects } from './game/effects.js';
+import { Viewmodel } from './game/viewmodel.js';
+import { loadRobotAsset } from './game/models.js';
+import { Game } from './game/Game.js';
+import { UI } from './ui/ui.js';
+
+let game = null;
+let input = null;
+
+function updateOrientation() {
+  if (!input) return;
+  const portrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('is-portrait', !!input.isTouch && portrait);
+}
+
+async function boot() {
+  const settings = storage.loadSettings();
+  const audio = new AudioManager(settings);
+
+  // --- renderer ---
+  const renderer = new THREE.WebGLRenderer({
+    antialias: settings.quality !== 'low',
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.domElement.style.touchAction = 'none';
+  document.getElementById('game-root').appendChild(renderer.domElement);
+
+  // --- scene ---
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a1424);
+  scene.fog = new THREE.Fog(0x0a1424, 60, 150);
+
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.08, 220);
+  camera.rotation.order = 'YXZ';
+  scene.add(camera);
+
+  const world = new World(scene);
+  const nav = new NavGrid(world);
+  const effects = new Effects(scene);
+  const viewmodel = new Viewmodel(camera);
+
+  // --- UI (handlers mereferensikan game via closure) ---
+  const ui = new UI({
+    audio,
+    settings,
+    onSettingsChange: (s) => {
+      storage.saveSettings(s);
+      audio.apply(s);
+      if (game) game.onSettingsChanged();
+    },
+    handlers: {
+      onPlay: () => {
+        enterFullscreen();
+        audio.unlock();
+        game.startMatch();
+      },
+      onPause: () => game.pauseGame(),
+      onResume: () => game.resumeGame(),
+      onQuit: () => game.toMenu(),
+      onRematch: () => {
+        audio.unlock();
+        game.startMatch();
+      },
+      onMenu: () => game.toMenu(),
+      onToggleFullscreen: () => {
+        audio.unlock();
+        toggleFullscreen();
+      },
+    },
+  });
+
+  // --- input ---
+  input = new Input({
+    canvas: renderer.domElement,
+    onPointerLockLost: () => {
+      if (game) game.handlePointerLockLost();
+    },
+  });
+  updateOrientation();
+
+  // --- loading ---
+  ui.setLoading(0.08, 'Menyiapkan arena…');
+  let asset;
+  try {
+    asset = await loadRobotAsset((p) => {
+      ui.setLoading(0.1 + p * 0.8, `Memuat model 3D… ${Math.round(p * 100)}%`);
+    });
+  } catch (err) {
+    console.error('Gagal memuat model robot:', err);
+    ui.setLoading(1, 'Gagal memuat model 3D. Muat ulang halaman.');
+    return;
+  }
+  ui.setLoading(0.95, 'Menyiapkan arena…');
+
+  game = new Game({
+    renderer, scene, camera, world, nav, asset, input, audio, ui, settings, effects, viewmodel,
+  });
+
+  window.addEventListener('resize', () => {
+    updateOrientation();
+    if (game) {
+      game.resize();
+      if (input.isTouch && document.body.classList.contains('is-portrait') && game.state === 'playing') {
+        game.pauseGame();
+      }
+    }
+  });
+  window.addEventListener('orientationchange', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 120));
+
+  document.addEventListener('visibilitychange', () => {
+    if (game) game.handleVisibility();
+  });
+
+  // Debug hook ringan (dipakai untuk pengujian smoke test).
+  window.__MYFPS = { get game() { return game; }, ui, audio, input, settings };
+
+  ui.setLoading(1, 'Siap!');
+  game.start();
+  game.resize();
+  game.toMenu();
+}
+
+boot().catch((err) => {
+  console.error(err);
+  const el = document.getElementById('loading-text');
+  if (el) el.textContent = 'Terjadi kesalahan saat memuat game.';
+});
