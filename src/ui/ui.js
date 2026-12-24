@@ -166,10 +166,13 @@ export class UI {
     const tag = $('mode-tag');
     if (tag) tag.textContent = text;
     const el = $('team-score');
+    const legend = $('team-legend');
+    const isTeam = text.startsWith('TIM');
     if (el) {
-      el.classList.toggle('hidden', !text.startsWith('TIM'));
+      el.classList.toggle('hidden', !isTeam);
       this._c.team = null;
     }
+    legend?.classList.toggle('hidden', !isTeam);
   }
 
   setTeamScore(blue, red) {

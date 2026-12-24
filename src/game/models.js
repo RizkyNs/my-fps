@@ -51,7 +51,18 @@ export async function loadRobotAsset(url, onProgress) {
 export function setRobotTeam(robot, team) {
   if (!robot) return;
   robot.team = team;
-  robot.factionAccent.material.color.setHex((PALETTE[team] || PALETTE.blue).main);
+  const color = (PALETTE[team] || PALETTE.blue).main;
+  robot.factionAccent.material.color.setHex(color);
+  for (const accent of robot.factionBands) accent.material.color.setHex(color);
+  robot.blueSymbol.visible = team === 'blue';
+  robot.redSymbol.visible = team === 'red';
+}
+
+export function setFactionIndicators(robot, active) {
+  if (!robot) return;
+  robot.factionMarker.visible = active;
+  robot.factionAccent.visible = active;
+  robot.factionBands.forEach((band) => { band.visible = active; });
 }
 
 /**
@@ -66,13 +77,57 @@ export function createRobotInstance(asset, team) {
 
   const palette = PALETTE[team] || PALETTE.red;
   const factionAccent = new THREE.Mesh(
-    new THREE.BoxGeometry(0.58, 0.13, 0.12),
+    new THREE.BoxGeometry(0.7, 0.17, 0.14),
     new THREE.MeshBasicMaterial({ color: palette.main, toneMapped: false })
   );
-  factionAccent.position.set(0, 1.18, 0.28);
+  factionAccent.position.set(0, 1.2, 0.29);
   factionAccent.rotation.x = -0.08;
   factionAccent.name = 'FactionAccent';
   root.add(factionAccent);
+
+  // Matching shoulder/upper-arm tabs remain visible from side and rear views.
+  const factionBands = [-1, 1].map((side) => {
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.27, 0.17),
+      new THREE.MeshBasicMaterial({ color: palette.main, toneMapped: false })
+    );
+    band.position.set(side * 0.34, 1.38, 0.015);
+    band.name = side < 0 ? 'FactionBandLeft' : 'FactionBandRight';
+    root.add(band);
+    return band;
+  });
+
+  // World-space badge: depth-tested (never x-ray through walls), camera-facing,
+  // and team shape coded as well as colored (diamond ally / triangle enemy).
+  const factionMarker = new THREE.Group();
+  const markerHead = new THREE.Object3D();
+  markerHead.name = 'FactionMarkerAnchor';
+  markerHead.position.set(0, asset.height + Math.max(0.45, asset.height * 0.22), 0);
+  model.add(markerHead);
+  factionMarker.name = 'FactionMarker';
+  const markerBack = new THREE.Mesh(
+    new THREE.CircleGeometry(0.48, 24),
+    new THREE.MeshBasicMaterial({ color: 0x10121b, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })
+  );
+  markerBack.renderOrder = 4;
+  markerBack.position.z = 0;
+  factionMarker.add(markerBack);
+
+  const makeSymbol = (color, geometry, name, rotation = 0) => {
+    const symbol = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+    );
+    symbol.rotation.z = rotation;
+    symbol.position.z = 0.02;
+    symbol.name = name;
+    symbol.renderOrder = 5;
+    factionMarker.add(symbol);
+    return symbol;
+  };
+  const blueSymbol = makeSymbol(0x5eead4, new THREE.CircleGeometry(0.34, 4), 'AllyDiamond', Math.PI / 4);
+  const redSymbol = makeSymbol(0xff4fa3, new THREE.CircleGeometry(0.36, 3), 'EnemyTriangle', Math.PI / 2);
+  markerHead.add(factionMarker);
 
   model.traverse((obj) => {
     if (obj.isMesh) obj.frustumCulled = true;
@@ -120,5 +175,22 @@ export function createRobotInstance(asset, team) {
     current = null;
   }
 
-  return { root, model, mixer, actions, play, stopAll, team, factionAccent };
+  return {
+    root, model, mixer, actions, play, stopAll, team,
+    factionAccent, factionBands, factionMarker, blueSymbol, redSymbol,
+    updateFactionMarker(camera) {
+      if (!factionMarker.visible) return;
+      factionMarker.quaternion.copy(markerHead.quaternion).invert().multiply(camera.quaternion);
+      const worldPosition = markerHead.getWorldPosition(_markerWorldPosition);
+      const distance = camera.position.distanceTo(worldPosition);
+      const scale = THREE.MathUtils.clamp(1.1 - distance / 220, 0.82, 1.08);
+      factionMarker.scale.setScalar(scale);
+      const fade = 1 - THREE.MathUtils.smoothstep(distance, 48, 76);
+      markerBack.material.opacity = 0.9 * fade;
+      blueSymbol.material.opacity = fade;
+      redSymbol.material.opacity = fade;
+    },
+  };
 }
+
+const _markerWorldPosition = new THREE.Vector3();

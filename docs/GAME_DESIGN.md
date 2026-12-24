@@ -128,6 +128,7 @@ Map dipilih otomatis oleh mode match, tanpa selector map terpisah. Geometri game
 
 - Bot: variasi `astronaut.glb`, `pirate.glb`, `hero.glb` dari [Vuena Free Low-Poly Characters](https://github.com/Vuena/free-low-poly-characters-cc0), CC0 1.0. Model humanoid satu mesh, satu skin, rig bersama 22 tulang dan klip idle/walk/run/jump/fall/death.
 - Kostum mempertahankan palet aslinya; aksen kecil teal untuk sekutu dan magenta untuk musuh menjaga keterbacaan faksi.
+- Mode TIM menambah panel dada dan aksen bahu teal/magenta, ikon besar di atas bot berbentuk berlian (sekutu) atau segitiga (lawan), dan legenda HUD. Ikon depth-tested sehingga tertutup dinding dan memudar setelah jarak jauh; FFA tidak menampilkan penanda faksi.
 - Alias klip umum dinormalisasi ke state Idle, Running, Jump, Death (death clamp di akhir); clone skeleton tetap per bot dan frustum culling aktif.
 - Viewmodel senjata prosedural dengan aksen cyan yang berubah emas saat Overdrive; muzzle flash, recoil, sway, bob.
 - **Spawn protection:** shell kuning transparan dan torus pinggang pada bot (pulse/fade selama 1,5 detik); pemain melihat halo emas layar dan chip KEBAL countdown. Warna tim/kostum tidak ditimpa.

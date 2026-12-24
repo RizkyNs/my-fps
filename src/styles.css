@@ -131,6 +131,16 @@ body.fs-active .ico-fs-off { display: block; }
 #team-score .ts-blue { color: #5eead4; }
 #team-score .ts-red { color: #ff8ad8; }
 #team-score b { font-size: 12px; }
+#team-legend {
+  display: flex; align-items: center; justify-content: center; gap: 11px;
+  padding: 3px 9px; border: 1px solid rgba(210, 205, 235, 0.2); border-radius: 99px;
+  background: rgba(12, 7, 24, 0.82); color: #eeeaf7;
+  font-size: 8px; font-weight: 700; letter-spacing: 0.65px; white-space: nowrap;
+}
+#team-legend.hidden { display: none; }
+.legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 3px; vertical-align: 0; }
+.legend-dot.ally { background: #5eead4; border-radius: 50%; box-shadow: 0 0 6px rgba(94, 234, 212, 0.7); }
+.legend-dot.enemy { background: #ff4fa3; clip-path: polygon(50% 0, 100% 100%, 0 100%); box-shadow: 0 0 6px rgba(255, 79, 163, 0.7); }
 #match-timer { font-family: var(--font-pixel); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--cyan); text-shadow: 0 0 12px rgba(34, 211, 238, 0.5); }
 #match-timer.low-time { color: var(--pink); text-shadow: 0 0 12px rgba(255, 79, 163, 0.6); }
 

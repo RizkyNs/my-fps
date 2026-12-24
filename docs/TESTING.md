@@ -15,11 +15,12 @@ Build sukses pada pemeriksaan terakhir: JS ±693 KB (≈184 KB gzip), CSS ±50 K
 - Smoke test Chrome headless 915×412: menu memuat tanpa exception; pemilih mode mengubah preview/tag ke `TIDAL WORKS`; match TIM menampilkan timer 02:00, HUD skor tim, minimap, dan beralih ke `playing` tanpa error console. Screenshot gameplay juga mengonfirmasi HUD serta dinding/cover aktif; audit kemudian menemukan satu frame gate dekoratif menutup jalan tengah dan penempatan diperbaiki agar frame sekarang di luar bukaan piers.
 - Setelah perbaikan frame Lock Gate, smoke match TIM 15 dtk: state tetap `playing`, map `TIDAL WORKS`, timer berkurang, skor tim hidup, minimap tampil, dan tidak ada exception/console error; bot meraih satu kill. Uji A* ulang tetap 0 endpoint blocked dan 0 pair tak terjangkau. Screenshot sesi menunjukkan gameplay aktif di lane sisi, namun belum mencakup eksplorasi bebas ke seluruh distrik.
 - Spawn protection pemain terlihat lewat `KEBAL` countdown dan halo emas HUD pada waktu match 0,8 s; class `body.spawn-protected` aktif.
+- TIM menampilkan legenda HUD teal/magenta dan bot punya marker faksi berlian/segitiga di Chrome headless; FFA menyembunyikan legenda serta marker. Screenshot awal menunjukkan badge terlalu kecil/jauh memudar, lalu skala, ukuran dan jarak fade diperbaiki; screenshot headless terbaru memverifikasi karakter, tetapi uji occlusion dinding dari banyak sudut dan ukuran pada perangkat masih manual.
 - Model Astronaut/Pirate/Hero tampil di preview 3D menu; ketiganya menggunakan klip terpetakan, tetapi animasi masing-masing dan strip faksi perlu uji eye-level secara visual.
 - Metadata tiga file GLB Astronaut/Pirate/Hero: masing-masing 1 mesh, 1 skin, 22 tulang, 10 klip; `idle/run/walk/jump/fall/death` tersedia dan dipetakan ke nama state game.
 - Clearance semua 23 endpoint per map (spawn, pickup, player spawn) lulus; A* semua pasangan endpoint lebih dari satu sel terhubung, termasuk clearance support solid landmark.
 - Posisi showcase semua bot bebas collision. Map 104×80 (FFA) dan 108×76 (TIM), grid 52×40 dan 54×38.
-- **Belum tervalidasi:** bubble bot secara eye-level dan kejelasan strip faksi, perilaku bot/pickup selama match panjang, keterbacaan landmark sepanjang rotasi bebas, serta FPS/termal dan kontrol pada Samsung A14. Jalankan checklist manual di bawah.
+- **Belum tervalidasi:** bubble bot secara eye-level, perilaku bot/pickup selama match panjang, keterbacaan landmark sepanjang rotasi bebas, serta FPS/termal dan kontrol pada Samsung A14. Jalankan checklist manual di bawah.
 
 ## 3. Riwayat Smoke Test Headless Chrome (CDP) — v3.1 sebelum revisi port
 

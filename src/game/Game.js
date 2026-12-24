@@ -3,7 +3,7 @@ import { CONFIG, BOT_NAMES } from '../core/config.js';
 import { storage } from '../core/storage.js';
 import { MAPS } from './mapData.js';
 import { Combatant } from './combatant.js';
-import { CHARACTER_VARIANTS, setRobotTeam } from './models.js';
+import { CHARACTER_VARIANTS, setRobotTeam, setFactionIndicators } from './models.js';
 import { updateBotAI, resetBotState, alertBot } from '../ai/ai.js';
 
 // ============================================================================
@@ -162,6 +162,7 @@ export class Game {
         setRobotTeam(bot.robot, 'red');
         bot.robot.factionAccent.material.color.setHex(0xff4fa3);
       }
+      setFactionIndicators(bot.robot, isTeam);
     });
     this.matchDuration = isTeam ? CONFIG.teamMatchDuration : CONFIG.matchDuration;
   }
@@ -259,6 +260,7 @@ export class Game {
   }
 
   _initShowcase() {
+    const isTeam = this.matchMode === 'team';
     const spots = this.activeMap?.id === 'tidal-works'
       ? [[-19, 10], [19, 10], [-31, -8], [31, -8], [0, -13]]
       : [[-17, 12], [17, 12], [-35, -3], [34, -5], [4, -21]];
@@ -268,7 +270,7 @@ export class Game {
       bot.hp = CONFIG.maxHealth;
       if (this.matchMode !== 'team') bot.team = null;
       setRobotTeam(bot.robot, bot.team === 'blue' ? 'blue' : 'red');
-      bot.setSpawnProtection(false);
+      setFactionIndicators(bot.robot, isTeam);
       bot.pos.set(s[0], 0, s[1]);
       bot.yaw = Math.atan2(-s[0], -s[1]);
       bot.grounded = true;
@@ -277,6 +279,7 @@ export class Game {
       bot.robot.root.visible = true;
       bot.robot.root.position.copy(bot.pos);
       bot.robot.root.rotation.y = bot.yaw;
+      bot.robot.updateFactionMarker(this.camera);
       bot.robot.play('Idle', { force: true, fade: 0 });
       if (bot.hpSprite) bot.hpSprite.visible = false;
       if (!bot.ai) resetBotState(bot, this.now);
@@ -563,6 +566,7 @@ export class Game {
       entity.robot.root.position.copy(entity.pos);
       entity.robot.root.rotation.y = entity.yaw;
       entity.robot.root.visible = true;
+      setFactionIndicators(entity.robot, this.matchMode === 'team');
       entity.robot.play('Idle', { force: true, fade: 0.1 });
       entity.setSpawnProtection(entity.spawnProtectUntil > now, entity.spawnProtectUntil - now, now);
       entity.updateHealthBar();
@@ -616,6 +620,7 @@ export class Game {
     this._updateMenuCamera();
     for (const bot of this.bots) {
       bot.robot.mixer.update(dt);
+      bot.robot.updateFactionMarker(this.camera);
       bot.setSpawnProtection(false);
     }
     for (const p of this.pickups) {
@@ -644,6 +649,8 @@ export class Game {
         e.robot.root.position.copy(e.pos);
         e.robot.root.rotation.y = e.yaw;
       }
+      if (!e.isPlayer && e.alive) e.robot.updateFactionMarker(this.camera);
+      if (!e.isPlayer && !e.alive) e.robot.factionMarker.visible = false;
     }
     this.viewmodel.update(dt, {});
     this.camera.rotation.set(0, this.player.yawView, 0, 'YXZ');
@@ -711,6 +718,7 @@ export class Game {
       bot.robot.root.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       bot.robot.root.rotation.y = bot.yaw;
       bot.setSpawnProtection(bot.alive && now < bot.spawnProtectUntil, bot.spawnProtectUntil - now, now);
+      bot.robot.updateFactionMarker(this.camera);
       if (!bot.grounded && bot.pos.y > 0.08) {
         bot.robot.play('Jump', { loop: true, fade: 0.08 });
       } else if (moved > 0.004) {
@@ -1086,6 +1094,7 @@ export class Game {
       this._setFov(72);
     } else {
       victim.setSpawnProtection(false);
+      victim.robot.factionMarker.visible = false;
       victim.robot.play('Death', { loop: false, clamp: true, fade: 0.1, force: true });
       if (victim.hpSprite) victim.hpSprite.visible = false;
       victim.respawnAt = now + CONFIG.botRespawnTime;

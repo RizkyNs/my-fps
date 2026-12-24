@@ -49,9 +49,19 @@ export class Minimap {
     for (const e of entities) {
       if (e.isPlayer || !e.alive) continue;
       const pt = this.world.minimapPoint(e.pos.x, e.pos.z);
+      const protectedNow = e.spawnProtectUntil > (performance.now() / 1000);
+      const color = protectedNow ? '#ffd54a' : (e.team === 'blue' ? '#5eead4' : '#ff4fa3');
+      const radius = protectedNow ? 4.5 : 3.4;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, e.spawnProtectUntil > (performance.now() / 1000) ? 4.5 : 3.4, 0, Math.PI * 2);
-      ctx.fillStyle = e.spawnProtectUntil > (performance.now() / 1000) ? '#ffd54a' : (e.team === 'blue' ? '#5eead4' : '#ff4fa3');
+      if (!protectedNow && e.team === 'red') {
+        ctx.moveTo(pt.x, pt.y - radius);
+        ctx.lineTo(pt.x + radius, pt.y + radius);
+        ctx.lineTo(pt.x - radius, pt.y + radius);
+        ctx.closePath();
+      } else {
+        ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = 1.2;
       ctx.strokeStyle = 'rgba(8, 4, 22, 0.9)';

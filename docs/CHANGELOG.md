@@ -8,6 +8,7 @@ Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 - Spawn protection pemain memiliki halo HUD emas dan countdown; bot memiliki bubble emas transparan serta cincin pinggang yang pulse/fade tanpa menutup warna kostum atau aksen faksi.
 - Tiga model humanoid GLB CC0 (Astronaut, Pirate, Hero) menggantikan robot default, memakai rig 22-bone yang sama dan alias animasi idle/run/jump/death.
 - Aksen kecil teal/magenta menandai sekutu/musuh sementara palet karakter asli dipertahankan.
+- Mode TIM menampilkan aksen bahu/dada yang lebih jelas, marker besar berbentuk berlian (sekutu)/segitiga (musuh) di atas bot yang depth-tested dan memudar setelah jarak jauh, serta legenda HUD teal/magenta. FFA tetap tanpa marker faksi.
 - Sumber aset dan lisensi CC0 1.0 disertakan di `public/models/`.
 
 ### Map pelabuhan

@@ -46,7 +46,7 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 | --- | --- |
 | `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer Skor Attack, map aktif sesuai mode, skor/combo/rank, power-up, dash/FOV kick, regen, respawn, hitscan, hasil, kualitas adaptif, FPS meter. |
 | `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, bubble + cincin spawn protection, model GLB + health bar sprite. |
-| `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, mixer + `play()`), variasi Astronaut/Pirate/Hero dan aksen faksi. |
+| `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, mixer + `play()`), variasi Astronaut/Pirate/Hero, aksen bahu/dada, dan marker tim depth-tested serta distance-faded. |
 | `mapData.js` | Data murni dua layout: `breakwater-port` FFA (104×80) dan `tidal-works` TIM (108×76), masing-masing dengan distrik tematik, bounds, collider, pickup dan spawn. |
 | `models.js` | Memuat 3 variasi humanoid GLB CC0 dengan rig bersama; alias animasi idle/run/jump/death dan aksen faksi yang menjaga palet karakter. |
 | `world.js` | Lampu netral, lantai dan distrik bertema, obstacle ter-merge per jenis, crane/tangki/lock gate/pipa dekoratif beserta collider support solid, `setMap`, `isBlocked`, `raycastWalls`, minimap base per map. |

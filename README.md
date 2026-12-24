@@ -8,7 +8,7 @@ Dibangun dengan **Vite + Three.js**, karakter humanoid **GLB** beranimasi (Vuena
 
 ## Fitur Utama
 
-- **Dua mode, pilih sebelum MAIN** — **FFA** (kamu vs 5 bot, 90 detik, semua saling serang) atau **TIM** (kamu + 2 sekutu vs 3 bot, 120 detik, menang dari jumlah kill tim). Sekutu berwarna teal, musuh magenta.
+- **Dua mode, pilih sebelum MAIN** — **FFA** (kamu vs 5 bot, 90 detik, semua saling serang) atau **TIM** (kamu + 2 sekutu vs 3 bot, 120 detik, menang dari jumlah kill tim). Di TIM, teal = sekutu (marker berlian), magenta = lawan (marker segitiga); legenda tampil di HUD dan marker tertutup tembok.
 - **Skor Attack dengan combo** — kill **+100**, headshot **+50**, dan **combo** (kill berikutnya dalam 4 detik) mengali skor hingga **×8**. Ada popup `DOUBLE KILL` / `RAMPAGE!`.
 - **Rank & rekor** — rank **S / A / B / C / D** dari total skor; rekor skor, rank, combo terbaik, dan statistik match terakhir tersimpan di `localStorage`; badge `NEW BEST!`.
 - **Power-up** — **Medkit** (+40 HP), **Overdrive** (fire rate ×1,75 selama 8 detik), **Shield** (+50 perisai selama 12 detik / sampai habis). HP juga regen otomatis setelah 3,5 detik tanpa kena damage.
