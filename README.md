@@ -13,7 +13,7 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 - **Rank & rekor** — rank **S / A / B / C / D** dari total skor; rekor skor, rank, combo terbaik, dan statistik match terakhir tersimpan di `localStorage`; badge `NEW BEST!`.
 - **Power-up** — **Medkit** (+40 HP), **Overdrive** (fire rate ×1,75 selama 8 detik), **Shield** (+50 perisai selama 12 detik / sampai habis). HP juga regen otomatis setelah 3,5 detik tanpa kena damage.
 - **Dash** — burst cepat ke arah gerak/gerak maju dengan cooldown 1,7 detik, lengkap dengan FOV kick dan indikator cooldown di tombol.
-- **Kontrol HP terpisah** — sentuhan di separuh kiri layar hanya menggerakkan (joystick mengambang muncul di bawah jempol); separuh kanan hanya membidik. Tombol **FIRE**, **DASH**, **LOMPAT** tetap terpisah dan mendukung multi-touch.
+- **Kontrol HP fleksibel** — sentuhan di separuh kiri hanya menggerakkan (joystick mengambang); separuh kanan membidik. Tahan dan geser **FIRE** untuk menembak sambil membidik dengan satu jempol, atau gunakan multi-touch.
 - **Settings saat pause** — PENGATURAN mengganti panel pause; selesai atau tutup kembali ke pause tanpa menjalankan match.
 - **Layout tombol bisa diedit & dibagikan** — di **Pengaturan → Atur Layout Tombol**: geser posisi FIRE/DASH/LOMPAT/joystick, atur ukuran, **RESET**, **UNDUH TEMPLATE** (`myfps-layout-YYYYMMDD.json`), dan **UPLOAD** template layout dari orang lain. Tersimpan otomatis di perangkat.
 - **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung fullscreen + orientasi landscape (Android Chrome); tombol fullscreen manual selalu ada di sudut kanan atas. Di portrait muncul overlay "Putar HP ke Landscape" dan pertandingan auto-pause.

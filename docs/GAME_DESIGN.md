@@ -72,8 +72,8 @@ Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──�
 
 ### HP Landscape
 - **Separuh kiri layar** — khusus gerak; sentuh di mana saja memunculkan joystick mengambang di bawah jempol. Sentuhan kiri tidak pernah mengubah kamera.
-- **Separuh kanan layar** — khusus bidik, tanpa menembak. Tombol HUD dan aksi tidak mengirim input aim.
-- **FIRE** — tahan untuk menembak. FIRE dan bidik dapat dipakai bersamaan dengan dua jari (multi-touch).
+- **Separuh kanan layar** — geser di area kosong untuk membidik tanpa menembak.
+- **FIRE** — tahan untuk menembak dan geser tombol FIRE untuk membidik sambil menembak dengan satu jempol. Multi-touch tetap didukung: jari kedua dapat menggeser sisi kanan.
 - **DASH** — dash ke arah gerak; bila diam, dash ke depan. Tombol menampilkan sisa cooldown (`1.3s`) dan abu-abu saat belum siap.
 - **LOMPAT** — lompat.
 - Layout default (pada 915×412): FIRE 112 px kanan-bawah, DASH 78 px di kiri FIRE, LOMPAT 62 px di atas DASH, joystick 112 px kiri-bawah. Semua **bisa digeser & diubah ukurannya** di layout editor.

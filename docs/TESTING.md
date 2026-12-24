@@ -41,7 +41,8 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 ### D. Kontrol HP (PointerEvent sintetis) & Dash
 - Drag sisi kiri di luar posisi joystick → `moveX/moveY` berubah dan joystick mengambang mengikuti titik sentuh; `lookDX/lookDY` tetap 0.
 - Drag sisi kanan → `lookDX/lookDY` berubah tanpa menembak dan gerak tetap 0.
-- FIRE + pointer kedua pada sisi kanan → menembak sambil membidik; sentuh aksi di posisi tombol tidak mengubah aim. Sintetis PointerEvent mengonfirmasi pemisahan zona dan aim+fire multi-touch.
+- Tahan lalu drag FIRE → `firing=true` dan `lookDX/lookDY` berubah; tombol mengarahkan bidikan sambil menembak.
+- FIRE + pointer kedua pada sisi kanan → menembak sambil membidik dengan dua jari. Sintetis PointerEvent mengonfirmasi aim melalui FIRE, pemisahan gerak kiri, dan aim+fire multi-touch.
 - Tombol **DASH**: `z 20 → 17,55` dalam 60 ms, FOV 72 → 77, `dashUntil > now`, tombol class `cooldown`, label `1.6s`; setelah 320 ms total `z 14,63`, FOV kembali 72.
 - PC: `W` 400 ms → z 20 → 15,39; `Shift` → dash (z 20 → 17,75 dalam 70 ms, FOV 77); `Spasi` → `pos.y 0,78`; menahan tembak 600 ms → 4 tembakan (tanpa panel ammo); jeda/ lanjut berfungsi.
 
@@ -91,7 +92,7 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 1. Refresh `my-fpsgame.vercel.app` di HP landscape → menu arcade neon tampil, rekor terlihat.
 2. **Pengaturan → Atur Layout Tombol**: geser FIRE/DASH/LOMPAT, ubah ukuran, **UNDUH TEMPLATE**, lalu **UPLOAD** file yang sama → posisi kembali sesuai.
 3. Pilih **FFA** atau **TIM** di menu, lalu `MAIN` → fullscreen otomatis, countdown 3-2-1.
-4. Sentuh kiri di beberapa posisi: hanya gerak dan joystick muncul di bawah jempol. Geser kanan: hanya aim. Uji FIRE + aim dengan dua jari, serta DASH/LOMPAT bersamaan tanpa mengubah aim.
+4. Sentuh kiri di beberapa posisi: hanya gerak dan joystick muncul di bawah jempol. Geser kanan: aim. Tahan/geser FIRE untuk menembak sambil membidik; uji juga FIRE + jari kedua untuk bidik multi-touch, serta DASH/LOMPAT tanpa mengubah aim.
 5. Tembak bot → health bar pink muncul; headshot → `HEADSHOT` + `+150`; kill cepat beruntun → `DOUBLE KILL` / `RAMPAGE!` + combo pill ×2..×8.
 6. Ambil medkit, overdrive (tembak jadi cepat, aksen senjata emas), shield (chip SHIELD, damage pertama memakan shield).
 7. Mati → overlay TEWAS, respawn ±2 dtk, combo reset, HP penuh.

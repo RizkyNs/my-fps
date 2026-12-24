@@ -30,6 +30,8 @@ export class Input {
     this._lookLastX = 0;
     this._lookLastY = 0;
     this._fireId = null;
+    this._fireLastX = 0;
+    this._fireLastY = 0;
 
     this.el = {
       joystickZone: document.getElementById('joystick-zone'),
@@ -148,16 +150,26 @@ export class Input {
     lookZone.addEventListener('pointercancel', lookEnd);
     lookZone.addEventListener('lostpointercapture', lookEnd);
 
-    // FIRE hanya menembak; bidikan selalu eksklusif ke zona kanan.
+    // FIRE menembak dan drag pada tombol juga menggerakkan bidikan.
     const fireDown = (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (!this.enabled) return;
       this._fireId = e.pointerId;
+      this._fireLastX = e.clientX;
+      this._fireLastY = e.clientY;
       this.firing = true;
       btnFire.classList.add('held');
       try { btnFire.setPointerCapture(e.pointerId); } catch { /* */ }
     };
+    btnFire.addEventListener('pointermove', (e) => {
+      if (this._fireId !== e.pointerId) return;
+      e.preventDefault();
+      this.lookDX += e.clientX - this._fireLastX;
+      this.lookDY += e.clientY - this._fireLastY;
+      this._fireLastX = e.clientX;
+      this._fireLastY = e.clientY;
+    });
     const fireUp = (e) => {
       if (this._fireId !== null && e.pointerId !== this._fireId) return;
       this._fireId = null;
@@ -278,6 +290,8 @@ export class Input {
     this._joyId = null;
     this._lookId = null;
     this._fireId = null;
+    this._fireLastX = 0;
+    this._fireLastY = 0;
     if (this.el.joystickZone && this._joyStyle) {
       this.el.joystickZone.style.left = this._joyStyle.left;
       this.el.joystickZone.style.top = this._joyStyle.top;

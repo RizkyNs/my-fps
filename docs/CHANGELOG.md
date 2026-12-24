@@ -5,7 +5,7 @@ Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 ## Belum dirilis — Kontrol sentuh, pause/settings, dan map per mode
 
 ### Input & Flow UI
-- Sentuhan pada separuh kiri layar khusus gerak dengan joystick mengambang; separuh kanan khusus aim. FIRE tetap aksi tembak dan multi-touch memungkinkan aim sambil firing.
+- Sentuhan pada separuh kiri layar khusus gerak dengan joystick mengambang; separuh kanan untuk aim. Drag tombol FIRE juga mengarahkan bidikan sambil menembak, dan multi-touch tetap mendukung jari kedua untuk aim.
 - Pause → PENGATURAN mengganti panel pause, bukan resume; SELESAI/tutup kembali ke Pause. Layout Editor kembali ke Settings, lalu Pause.
 
 ### Map
@@ -17,8 +17,6 @@ Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 ### Dokumentasi
 - `README.md`, `docs/GAME_DESIGN.md`, `docs/ARCHITECTURE.md`, dan `docs/TESTING.md` diperbarui untuk kontrol dan map baru.
 
-### Diperbarui — Kontrol sentuh
-- Bidik layar dibatasi hanya ke sisi kanan; menggeser tombol FIRE tetap menembak tanpa mengubah aim.
 
 ## [3.1.0] — 2026-12-24 — Map lebih luas, mode TIM, warna lebih tenang
 

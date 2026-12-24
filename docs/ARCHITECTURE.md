@@ -39,7 +39,7 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 | `controlsLayout.js` | Layout default kontrol (`x,y` 0..1, `scale` 0.7–1.45), `normalizeLayout`, `loadLayout`, `saveLayoutToStorage`, `resetLayout`, `applyLayout` (set posisi/ukuran/font inline), `controlPixelSize`, `layoutToJSON`, `parseLayoutJSON`, `downloadLayoutFile`. |
 | `audio.js` | `AudioManager` Web Audio: SFX prosedural (shoot, hit, kill, hurt, pickup, jump, dash, overdrive, shieldUp, combo, newBest, death, victory, defeat, countdown, go, ui, empty, reload). Master gain mengikuti volume/mute. |
 | `fullscreen.js` | `enterFullscreen`, `exitFullscreen`, `toggleFullscreen`, `isFullscreen`; request fullscreen + `screen.orientation.lock('landscape')` dengan try/catch. |
-| `input.js` | `Input`: keyboard/mouse pointer-lock (termasuk `Shift` dash), sentuhan separuh kiri untuk joystick gerak mengambang dan separuh kanan untuk aim eksklusif; FIRE, DASH, LOMPAT mendukung multi-touch. Menyediakan `consumeLook/Jump/Dash`, `getMoveAxes`. |
+| `input.js` | `Input`: keyboard/mouse pointer-lock (termasuk `Shift` dash), separuh kiri untuk joystick gerak mengambang, separuh kanan dan drag pada FIRE untuk aim; FIRE tetap menembak saat di-drag dan multi-touch didukung. Menyediakan `consumeLook/Jump/Dash`, `getMoveAxes`. |
 
 ### `src/game/`
 | File | Isi |
