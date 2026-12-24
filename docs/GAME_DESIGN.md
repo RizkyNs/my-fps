@@ -66,14 +66,14 @@ Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──�
 
 - Pemain bisa mengambil ketiganya; bot hanya mengambil **Medkit** saat HP ≤ 70.
 - HUD menampilkan chip `OVERDRIVE 7.7s` dan `SHIELD 50`.
-- 12 titik pickup di arena: 4 medkit, 4 overdrive, 4 shield (simetris kiri-kanan & atas-bawah).
+- Pickup tersebar per map: Scrapyard memiliki 9 titik dan Reactor Yard 10; sebaran tipe menyeimbangkan sustain (medkit/shield) dan rotasi (overdrive).
 
 ## 5. Kontrol
 
 ### HP Landscape
-- **Joystick kiri** — gerak relatif kamera.
-- **Geser area layar** — bidik (tanpa menembak).
-- **FIRE** — tahan untuk menembak; **geser di tombol FIRE** untuk membidik sambil menembak (satu jempol kanan). Multi-touch: jari lain tetap bisa menggeser area bidik.
+- **Separuh kiri layar** — khusus gerak; sentuh di mana saja memunculkan joystick mengambang di bawah jempol. Sentuhan kiri tidak pernah mengubah kamera.
+- **Separuh kanan layar** — khusus bidik, tanpa menembak. Tombol HUD dan aksi tidak mengirim input aim.
+- **FIRE** — tahan untuk menembak. FIRE dan bidik dapat dipakai bersamaan dengan dua jari (multi-touch).
 - **DASH** — dash ke arah gerak; bila diam, dash ke depan. Tombol menampilkan sisa cooldown (`1.3s`) dan abu-abu saat belum siap.
 - **LOMPAT** — lompat.
 - Layout default (pada 915×412): FIRE 112 px kanan-bawah, DASH 78 px di kiri FIRE, LOMPAT 62 px di atas DASH, joystick 112 px kiri-bawah. Semua **bisa digeser & diubah ukurannya** di layout editor.
@@ -103,14 +103,26 @@ Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──�
 - **UPLOAD** → file dibaca, divalidasi & di-clamp (`parseLayoutJSON`), lalu diterapkan & disimpan. File tidak valid menampilkan toast error tanpa mengubah layout.
 - **RESET** → kembali ke layout default.
 
-## 7. Map: Arena Arcade (88 × 64)
+## 7. Map per Mode
 
-- Batas `x ∈ [-44, 44]`, `z ∈ [-32, 32]`; 16 titik spawn FFA tersebar, pemain mulai di `(0, 24)` menghadap tengah.
-- Mode TIM memakai `teamSpawns`: **biru** di sisi `+z`, **merah** di sisi `−z`; respawn memilih titik tim sendiri yang terjauh dari musuh.
-- Layout berlapis: plaza tengah (menara 5×5 + 4 gerbang), lane tengah horizontal, dinding vertikal samping, 4 ruang pojok berbentuk L, cover dekat zona tim, dan kubus diagonal.
-- Tema redup: lantai gelap beraksen grid tipis, tembok desaturasi (body gelap + cap aksen), sehingga bot magenta/teal tetap menonjol. Tidak ada lampu yang memutihkan warna.
-- Tembok di-merge per jenis (4 body + 4 cap = 8 draw call untuk seluruh arena).
-- Minimap: tembok berwarna lembut, pickup sesuai jenis (hijau/emas/cyan), bot magenta (musuh) / teal (sekutu), pemain panah cyan.
+Map dipilih otomatis oleh mode match, tanpa selector map terpisah. Geometri tetap satu lantai karena collision dan navigation belum mendukung verticality dengan aman; variasi datang dari jalur, jarak engagement, landmark, dan kepadatan cover.
+
+### FFA — Scrapyard Circuit (72 × 56)
+- Batas `x ∈ [-36, 36]`, `z ∈ [-28, 28]`; 12 titik spawn di kantong perimeter, spawn awal pemain di selatan menghadap arena.
+- Loop luar selalu tersambung mengelilingi yard pusat; workshop utara lebih rapat, depot selatan zig-zag untuk close-range, dan cross-cut samping menawarkan flank.
+- Landmark tengah memutus line-of-sight panjang; pickup di yard/lane samping menarik rotasi tanpa menaruhnya di balik cover.
+- Skor FFA menghindari spawn tepat di musuh, tetapi memilih jarak engagement sedang alih-alih selalu spawn sejauh mungkin.
+
+### TIM — Reactor Yard (88 × 60)
+- Batas `x ∈ [-44, 44]`, `z ∈ [-30, 30]`; biru spawn dari barat dan merah dari timur, dengan tiga kantong spawn per lane dan cadangan untuk respawn.
+- Tiga lane barat-timur punya karakter berbeda: tengah untuk perebutan reaktor, utara untuk duel jarak sedang, selatan lebih rapat untuk push/flank.
+- Cross-link utara/selatan menghubungkan lane; reaktor ber-cover tersegmentasi sehingga ada beberapa pintu masuk dan grid nav tetap terhubung.
+- Spawn TIM memilih titik aman dari musuh sambil menghindari penumpukan dengan sekutu.
+
+### Rendering & Minimap
+- Tema redup dibedakan aksen amber scrapyard vs teal reactor; tembok di-merge per jenis, collider AABB, lantai dan minimap dibangun ulang saat map berubah.
+- NavGrid memakai bounds map aktif (FFA 36×28 sel, TIM 44×30 sel pada grid 2 unit).
+- Minimap mengikuti map aktif; menampilkan tembok, pickup, bot sesuai tim, dan arah pemain.
 
 ## 8. Model 3D
 

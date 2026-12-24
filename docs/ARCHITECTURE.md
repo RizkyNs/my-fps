@@ -39,23 +39,23 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 | `controlsLayout.js` | Layout default kontrol (`x,y` 0..1, `scale` 0.7–1.45), `normalizeLayout`, `loadLayout`, `saveLayoutToStorage`, `resetLayout`, `applyLayout` (set posisi/ukuran/font inline), `controlPixelSize`, `layoutToJSON`, `parseLayoutJSON`, `downloadLayoutFile`. |
 | `audio.js` | `AudioManager` Web Audio: SFX prosedural (shoot, hit, kill, hurt, pickup, jump, dash, overdrive, shieldUp, combo, newBest, death, victory, defeat, countdown, go, ui, empty, reload). Master gain mengikuti volume/mute. |
 | `fullscreen.js` | `enterFullscreen`, `exitFullscreen`, `toggleFullscreen`, `isFullscreen`; request fullscreen + `screen.orientation.lock('landscape')` dengan try/catch. |
-| `input.js` | `Input`: keyboard/mouse pointer-lock (termasuk `Shift` dash), pointer events sentuh: joystick (cache rect saat pointerdown), drag look zone, FIRE (hold + drag aim), DASH, LOMPAT. Menyediakan `consumeLook/Jump/Dash`, `getMoveAxes`. |
+| `input.js` | `Input`: keyboard/mouse pointer-lock (termasuk `Shift` dash), sentuhan separuh kiri untuk joystick gerak mengambang dan separuh kanan untuk aim eksklusif; FIRE, DASH, LOMPAT mendukung multi-touch. Menyediakan `consumeLook/Jump/Dash`, `getMoveAxes`. |
 
 ### `src/game/`
 | File | Isi |
 | --- | --- |
-| `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer 90 dtk, Skor Attack (score, combo, multi-kill, rank, akurasi), power-up, dash/FOV kick, regen, shield, FFA respawn, hitscan terpadu, hasil, kualitas adaptif, FPS meter. |
+| `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer Skor Attack, map aktif sesuai mode, skor/combo/rank, power-up, dash/FOV kick, regen, respawn, hitscan, hasil, kualitas adaptif, FPS meter. |
 | `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, model GLB + health bar sprite (tampil saat terluka). |
 | `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, material clone per tim, mixer + `play()`), palet bot magenta/violet. |
-| `mapData.js` | Data murni `MAP`: bounds 88×64, tembok per jenis, 12 pickup bertipe, 16 spawn FFA, `teamSpawns` biru/merah; `WALL_STYLE` palet redup. |
-| `world.js` | Lampu netral, lantai tekstur canvas gelap beraksen tipis + hamparan luar, tembok ter-merge per jenis (body Lambert + cap basic), collider AABB, `isBlocked`, `raycastWalls` (slab math), `buildMinimapBase`, `minimapPoint`. |
+| `mapData.js` | Data murni dua layout: `scrapyard-circuit` FFA (72×56) dan `reactor-yard` TIM (88×60), masing-masing dengan bounds, tema, collider, pickup dan spawn. |
+| `world.js` | Lampu netral, lantai bertema, tembok ter-merge per jenis, collider AABB, `setMap`, `isBlocked`, `raycastWalls`, minimap base/transform per map. |
 | `effects.js` | Pool 24 tracer (`Line`) & 22 impact (`Mesh`), tanpa alokasi per tembakan. |
 | `viewmodel.js` | Senjata prosedural di kamera: `fire()`, `setOverdrive()`, `update(dt, {lookDX,lookDY,moving,grounded})` untuk recoil/flash/sway/bob. |
 
 ### `src/ai/`
 | File | Isi |
 | --- | --- |
-| `navigation.js` | `NavGrid` sel 2 unit (44×32 pada arena 88×64), bitmap blocked, A* 8 arah + MinHeap + buffer reuse + path smoothing. |
+| `navigation.js` | `NavGrid` sel 2 unit mengikuti bounds world aktif, bitmap blocked, A* 8 arah + MinHeap + buffer reuse + path smoothing; rebuild saat mode mengganti map. |
 | `ai.js` | `updateBotAI`: persepsi FOV+LOS (abaikan target kebal), state PATROL/SEARCH/COMBAT/HEAL, strafe & spacing, dodge jump, menembak dengan spread/damage kesulitan, cari **medkit** saja, deteksi stuck. Faksi memakai `ffaId`. |
 
 ### `src/ui/`

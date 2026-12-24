@@ -19,11 +19,11 @@ export class UI {
       loading: $('screen-loading'),
       menu: $('screen-menu'),
       pause: $('screen-pause'),
+      settings: $('screen-settings'),
       results: $('screen-results'),
     };
     this.modals = {
       howto: $('screen-howto'),
-      settings: $('screen-settings'),
     };
 
     this.hitmarkerTimer = null;
@@ -33,8 +33,10 @@ export class UI {
     this.minimap = null;
     this._c = {};
     this.selectedMode = 'ffa';
+    this.settingsReturnScreen = 'menu';
 
     this._bind();
+    this.setMode('ffa');
     this.syncSettings();
     this.refreshMuteUI();
     this.refreshFullscreenUI();
@@ -59,6 +61,16 @@ export class UI {
     click('btn-rematch', () => this.handlers.onRematch?.());
     click('btn-menu', () => this.handlers.onMenu?.());
     click('btn-open-layout', () => this.handlers.onOpenLayout?.());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape') return;
+      if (this.screens.settings?.classList.contains('active')) {
+        e.preventDefault();
+        this.closeModal('settings');
+      } else if (this.modals.howto?.classList.contains('active')) {
+        this.closeModal('howto');
+      }
+    });
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -144,9 +156,10 @@ export class UI {
     const hint = $('play-hint');
     if (hint) {
       hint.textContent = this.selectedMode === 'team'
-        ? 'TIM: kamu + 2 sekutu vs 3 bot · 2 menit'
-        : 'FFA: kamu vs 5 bot · 90 detik';
+        ? 'REACTOR YARD · kamu + 2 sekutu vs 3 bot · 2 menit'
+        : 'SCRAPYARD CIRCUIT · kamu vs 5 bot · 90 detik';
     }
+    this.handlers.onModeChange?.(this.selectedMode);
   }
 
   setModeTag(text) {
@@ -219,16 +232,54 @@ export class UI {
     for (const [key, el] of Object.entries(this.screens)) {
       el.classList.toggle('active', key === name);
     }
+    if (name !== 'settings') this.settingsReturnScreen = name === 'pause' ? 'pause' : 'menu';
   }
 
   openModal(name) {
+    if (name === 'settings') {
+      this.settingsReturnScreen = this.app.dataset.state === 'paused' ? 'pause' : 'menu';
+      this._previousSettingsFocus = document.activeElement;
+      this.setScreen('settings');
+      document.querySelector('#screen-settings .modal-close')?.focus({ preventScroll: true });
+      return;
+    }
     const el = this.modals[name];
     if (el) el.classList.add('active');
   }
 
   closeModal(name) {
+    if (name === 'settings') {
+      if (this.screens.settings?.classList.contains('active')) {
+        const previousFocus = this._previousSettingsFocus;
+        this._previousSettingsFocus = null;
+        this.setScreen(this.settingsReturnScreen);
+        previousFocus?.focus?.({ preventScroll: true });
+      }
+      return;
+    }
     const el = this.modals[name];
     if (el) el.classList.remove('active');
+  }
+
+  setMapTag(name) {
+    const el = $('map-tag');
+    if (el) el.textContent = name === 'REACTOR YARD' ? 'REACTOR YARD' : 'SCRAPYARD CIRCUIT';
+  }
+
+  enterLayoutEditor() {
+    if (!this.screens.settings?.classList.contains('active')) return;
+    this._layoutSettingsReturnScreen = this.settingsReturnScreen;
+    this._layoutSettingsFocus = document.activeElement;
+    this.setScreen(null);
+  }
+
+  exitLayoutEditor() {
+    if (!this._layoutSettingsReturnScreen) return;
+    this.settingsReturnScreen = this._layoutSettingsReturnScreen;
+    this._layoutSettingsReturnScreen = null;
+    this.setScreen('settings');
+    this._layoutSettingsFocus?.focus?.({ preventScroll: true });
+    this._layoutSettingsFocus = null;
   }
 
   // -------------------------------------------------------------------------

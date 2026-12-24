@@ -11,6 +11,7 @@
 <body>
   <div id="app" data-state="loading">
     <div id="game-root"></div>
+    <div id="move-zone" aria-label="Area gerak sisi kiri layar"></div>
     <div id="look-zone" aria-hidden="true"></div>
     <div id="vignette"></div>
     <div id="low-hp"></div>
@@ -29,7 +30,7 @@
           </div>
           <div class="mode-wrap">
             <span id="mode-tag">FFA</span>
-            <small>MODE</small>
+            <small id="map-tag">SCRAPYARD</small>
           </div>
         </div>
         <div id="team-score" class="hidden">
@@ -78,8 +79,8 @@
       <div id="joystick-zone">
         <div id="joystick-base"><div id="joystick-stick"></div></div>
       </div>
-      <button class="tbtn" id="btn-fire" aria-label="Tembak — tahan dan geser untuk membidik">
-        <span>FIRE</span><small>geser = bidik</small>
+      <button class="tbtn" id="btn-fire" aria-label="Tembak">
+        <span>FIRE</span><small>tahan = tembak</small>
       </button>
       <button class="tbtn" id="btn-dash" aria-label="Dash">
         <span>DASH</span><small id="dash-state">SIAP</small>
@@ -172,9 +173,9 @@
           <div class="howto-card">
             <h3>HP LANDSCAPE</h3>
             <ul>
-              <li><b>Joystick kiri</b> — bergerak</li>
-              <li><b>Geser layar</b> atau <b>geser di FIRE</b> — membidik</li>
-              <li><b>FIRE</b> — tahan untuk menembak terus (tanpa reload)</li>
+              <li><b>Sisi kiri</b> — sentuh dan geser untuk bergerak; joystick muncul di bawah jempol</li>
+              <li><b>Sisi kanan</b> — geser untuk membidik; tidak menembak</li>
+              <li><b>FIRE</b> — tahan untuk menembak; bisa bersamaan dengan bidikan multi-touch</li>
               <li><b>DASH</b> — lompat cepat ke arah gerak (cooldown 1,7 dtk)</li>
               <li><b>LOMPAT</b> — lompat</li>
               <li>Posisi & ukuran tombol bisa diatur di <b>Pengaturan → Atur Layout Tombol</b></li>

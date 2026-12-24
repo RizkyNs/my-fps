@@ -13,10 +13,12 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 - **Rank & rekor** — rank **S / A / B / C / D** dari total skor; rekor skor, rank, combo terbaik, dan statistik match terakhir tersimpan di `localStorage`; badge `NEW BEST!`.
 - **Power-up** — **Medkit** (+40 HP), **Overdrive** (fire rate ×1,75 selama 8 detik), **Shield** (+50 perisai selama 12 detik / sampai habis). HP juga regen otomatis setelah 3,5 detik tanpa kena damage.
 - **Dash** — burst cepat ke arah gerak/gerak maju dengan cooldown 1,7 detik, lengkap dengan FOV kick dan indikator cooldown di tombol.
-- **Kontrol HP nyaman** — joystick kiri, tombol **FIRE** besar (tahan + **geser untuk membidik sambil menembak**), **DASH**, **LOMPAT**; area bidik layar terpisah. Tanpa reload/ammo, tanpa tombol berlebih.
+- **Kontrol HP terpisah** — sentuhan di separuh kiri layar hanya menggerakkan (joystick mengambang muncul di bawah jempol); separuh kanan hanya membidik. Tombol **FIRE**, **DASH**, **LOMPAT** tetap terpisah dan mendukung multi-touch.
+- **Settings saat pause** — PENGATURAN mengganti panel pause; selesai atau tutup kembali ke pause tanpa menjalankan match.
 - **Layout tombol bisa diedit & dibagikan** — di **Pengaturan → Atur Layout Tombol**: geser posisi FIRE/DASH/LOMPAT/joystick, atur ukuran, **RESET**, **UNDUH TEMPLATE** (`myfps-layout-YYYYMMDD.json`), dan **UPLOAD** template layout dari orang lain. Tersimpan otomatis di perangkat.
 - **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung fullscreen + orientasi landscape (Android Chrome); tombol fullscreen manual selalu ada di sudut kanan atas. Di portrait muncul overlay "Putar HP ke Landscape" dan pertandingan auto-pause.
-- **Retro arcade, arena luas** — arena 88×64 dengan lane jelas, plaza tengah, ruang pojok, dan lantai gelap beraksen tipis supaya musuh menonjol, robot GLB (sekutu teal / musuh magenta), font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
+- **Dua map sesuai mode** — FFA memakai **Scrapyard Circuit**, loop kompak dengan yard tengah, depot rapat, dan rotasi luar; TIM memakai **Reactor Yard**, tiga lane dan cross-link untuk rotasi/flank. Pemilihan map otomatis mengikuti mode.
+- **Retro arcade** — lantai gelap beraksen tipis supaya musuh menonjol, robot GLB (sekutu teal / musuh magenta), font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
 - **Flow tanpa reload** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik tersimpan.
 - **Performa untuk HP** — tanpa `backdrop-filter`, Auto tanpa MSAA + pixel ratio adaptif (mulai 0,92×, turun cepat bila FPS < 46), model GLB dipruning, tembok di-merge, pickup 1 draw call per item, tracer/impact pooling, minimap 10 Hz, FPS meter opsional (`Pengaturan → Tampilkan FPS` atau `?debug=1`).
 
@@ -40,7 +42,7 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 
 | Platform | Bergerak | Bidik | Tembak | Dash | Lompat |
 | --- | --- | --- | --- | --- | --- |
-| **HP Landscape** | Joystick kiri | Geser layar **atau** geser di tombol FIRE | Tahan **FIRE** | **DASH** | **LOMPAT** |
+| **HP Landscape** | Sentuh/geser separuh kiri layar | Geser separuh kanan layar | Tahan **FIRE** | **DASH** | **LOMPAT** |
 | **PC** | `W` `A` `S` `D` | Mouse (klik kiri layar untuk lock kursor) | Klik kiri | `Shift` | `Spasi` |
 
 Tombol kanan atas: **⏸ Jeda** (saat main), **suara (mute)**, **layar penuh**. Posisi & ukuran tombol sentuh bisa diubah di **Pengaturan → Atur Layout Tombol**.
@@ -93,7 +95,7 @@ my-fps/
 │   │   ├── Game.js               # state machine, Skor Attack, combo, power-up, dash
 │   │   ├── combatant.js          # data petarung (ffaId/team) + health bar sprite
 │   │   ├── models.js             # load & clone GLB, material per tim, animasi
-│   │   ├── mapData.js            # arena 88×64, spawn FFA & tim, titik power-up
+│   │   ├── mapData.js            # Scrapyard Circuit (FFA) & Reactor Yard (TIM)
 │   │   ├── world.js              # arena, collision, raycast, minimap base
 │   │   ├── effects.js            # pool tracer & impact
 │   │   └── viewmodel.js          # senjata first-person + recoil/muzzle flash/overdrive

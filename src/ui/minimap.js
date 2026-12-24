@@ -13,10 +13,20 @@ export class Minimap {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.world = world;
-    this.base = world.buildMinimapBase(canvas.width, canvas.height);
+    this.base = null;
+    this._map = null;
+    this.refreshBase();
+  }
+
+  refreshBase() {
+    if (this._map === this.world.map && this.base) return;
+    this.base = null;
+    this._map = this.world.map;
+    this.base = this.world.buildMinimapBase(this.canvas.width, this.canvas.height);
   }
 
   draw(entities, pickups, player) {
+    this.refreshBase();
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;

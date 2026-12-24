@@ -1,9 +1,8 @@
 // ============================================================================
 // Navigasi grid + A* untuk bot.
-// Arena 88×64 dibagi menjadi sel 2×2 (44×32 = 1408 sel).
+// Ukuran grid dibangun dari bounds map aktif dengan sel 2×2.
 // ============================================================================
 
-import { MAP } from '../game/mapData.js';
 import { CONFIG } from '../core/config.js';
 
 class MinHeap {
@@ -44,10 +43,20 @@ export class NavGrid {
   constructor(world, cell = 2) {
     this.world = world;
     this.cell = cell;
-    this.cols = Math.floor((MAP.bounds.maxX - MAP.bounds.minX) / cell);
-    this.rows = Math.floor((MAP.bounds.maxZ - MAP.bounds.minZ) / cell);
-    this.originX = MAP.bounds.minX;
-    this.originZ = MAP.bounds.minZ;
+    this._build();
+  }
+
+  setWorld(world) {
+    this.world = world;
+    this._build();
+  }
+
+  _build() {
+    const bounds = this.world.map.bounds;
+    this.cols = Math.floor((bounds.maxX - bounds.minX) / this.cell);
+    this.rows = Math.floor((bounds.maxZ - bounds.minZ) / this.cell);
+    this.originX = bounds.minX;
+    this.originZ = bounds.minZ;
     this.blocked = new Uint8Array(this.cols * this.rows);
     const clearance = CONFIG.bot.radius + 0.18;
 
@@ -55,7 +64,7 @@ export class NavGrid {
       for (let c = 0; c < this.cols; c++) {
         const x = this.cellToX(c);
         const z = this.cellToZ(r);
-        this.blocked[r * this.cols + c] = world.isBlocked(x, z, clearance) ? 1 : 0;
+        this.blocked[r * this.cols + c] = this.world.isBlocked(x, z, clearance) ? 1 : 0;
       }
     }
 

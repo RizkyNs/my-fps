@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, BOT_NAMES } from '../core/config.js';
 import { storage } from '../core/storage.js';
-import { MAP } from './mapData.js';
+import { MAPS } from './mapData.js';
 import { Combatant } from './combatant.js';
 import { setRobotTeam } from './models.js';
 import { updateBotAI, resetBotState, alertBot } from '../ai/ai.js';
@@ -98,8 +98,18 @@ export class Game {
     this._overdriveOn = false;
 
     this._raf = this._raf.bind(this);
+    this.activeMap = MAPS.ffa;
+    this.pickupGeometry = new THREE.BoxGeometry(0.74, 0.74, 0.74);
+    this.pickupMaterials = {};
+    for (const type of ['medkit', 'overdrive', 'shield']) {
+      const tex = this._pickupTexture(type);
+      this.pickupMaterials[type] = new THREE.MeshLambertMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.42,
+      });
+    }
     this._createEntities();
-    this._createPickups();
+    this.pickups = [];
+    this._createPickups(this.activeMap);
     this.ui.initMinimap(world);
   }
 
@@ -201,18 +211,11 @@ export class Game {
     return tex;
   }
 
-  _createPickups() {
+  _createPickups(map) {
+    for (const pickup of this.pickups) this.scene.remove(pickup.mesh);
     this.pickups = [];
-    const geo = new THREE.BoxGeometry(0.74, 0.74, 0.74);
-    const materials = {};
-    for (const type of ['medkit', 'overdrive', 'shield']) {
-      const tex = this._pickupTexture(type);
-      materials[type] = new THREE.MeshLambertMaterial({
-        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.42,
-      });
-    }
-    for (const spot of MAP.pickups) {
-      const mesh = new THREE.Mesh(geo, materials[spot.type]);
+    for (const spot of map.pickups) {
+      const mesh = new THREE.Mesh(this.pickupGeometry, this.pickupMaterials[spot.type]);
       mesh.position.set(spot.x, 1.0, spot.z);
       this.scene.add(mesh);
       this.pickups.push({
@@ -238,19 +241,20 @@ export class Game {
     this.viewmodel.setOverdrive(false);
     this.ui.setState('menu');
     this.ui.setScreen('menu');
+    this.ui.closeModal('howto');
     this.ui.hideCountdown();
     this.ui.setSpawnProtect(null);
     this.ui.hideDeath();
     this.ui.setFpsMeter(null);
     this.ui.updateBestStats(storage.loadStats());
     this.effects.clear();
-    this._initShowcase();
+    this.previewMode(this.ui.selectedMode);
   }
 
   _initShowcase() {
-    const spots = [
-      [-14, 10], [14, 12], [-20, -5], [19, -9], [0, -17],
-    ];
+    const spots = this.activeMap?.id === 'reactor-yard'
+      ? [[-18, 9], [18, 9], [-27, -8], [27, -8], [0, -14]]
+      : [[-12, 3], [12, 5], [-18, -2], [18, -4], [0, -14]];
     this.bots.forEach((bot, i) => {
       const s = spots[i % spots.length];
       bot.alive = true;
@@ -261,6 +265,7 @@ export class Game {
       bot.yaw = Math.atan2(-s[0], -s[1]);
       bot.grounded = true;
       bot.vy = 0;
+      bot.robot.mixer.timeScale = 1;
       bot.robot.root.visible = true;
       bot.robot.root.position.copy(bot.pos);
       bot.robot.root.rotation.y = bot.yaw;
@@ -278,7 +283,8 @@ export class Game {
 
   _updateMenuCamera() {
     const ang = this.elapsed * 0.12;
-    this.camera.position.set(Math.sin(ang) * 30, 9.4 + Math.sin(this.elapsed * 0.25) * 1.2, Math.cos(ang) * 30);
+    const radius = this.activeMap?.id === 'reactor-yard' ? 39 : 29;
+    this.camera.position.set(Math.sin(ang) * radius, 9.4 + Math.sin(this.elapsed * 0.25) * 1.2, Math.cos(ang) * radius);
     this.camera.lookAt(0, 1.3, 0);
   }
 
@@ -287,6 +293,7 @@ export class Game {
     const now = nowSec();
     this.now = now;
     this._assignTeams(mode === 'team' ? 'team' : 'ffa');
+    this._setActiveMap(MAPS[this.matchMode]);
     this.score = 0;
     this.combo = 0;
     this.comboUntil = 0;
@@ -329,7 +336,8 @@ export class Game {
       e.alive = false;
       e.pos.set(0, -999, 0);
     }
-    this._spawnEntity(this.player, now, true, true);
+    if (this.matchMode === 'team') this._spawnEntity(this.player, now, true, true);
+    else this._placeEntity(this.player, this.activeMap.playerSpawn || this.activeMap.spawns[0], now, true);
     for (const bot of this.bots) this._spawnEntity(bot, now, true, false);
     this.ui.drawMinimap(this.entities, this.pickups, this.player);
 
@@ -344,6 +352,45 @@ export class Game {
     this.countdownLast = 3;
     this.ui.showCountdown('3');
     this.audio.countdown();
+  }
+
+  _setActiveMap(map) {
+    if (this.activeMap === map) {
+      this.ui.setMapTag?.(map.name);
+      return;
+    }
+    this.activeMap = map;
+    this.world.setMap(map);
+    this.nav.setWorld(this.world);
+    this._createPickups(map);
+    this.ui.initMinimap(this.world);
+    this._clampShowcaseToMap();
+    this.ui.setMapTag?.(map.name);
+  }
+
+  _clampShowcaseToMap() {
+    if (!this.bots?.length || !this.activeMap) return;
+    const spots = this.activeMap.id === 'reactor-yard'
+      ? [[-18, 9], [18, 9], [-27, -8], [27, -8], [0, -14]]
+      : [[-12, 3], [12, 5], [-18, -2], [18, -4], [0, -14]];
+    this.bots.forEach((bot, i) => {
+      const [x, z] = spots[i % spots.length];
+      bot.pos.set(x, 0, z);
+      bot.yaw = Math.atan2(-x, -z);
+      bot.grounded = true;
+      bot.vy = 0;
+      bot.robot.mixer.timeScale = 1;
+      bot.robot.root.position.copy(bot.pos);
+      bot.robot.root.rotation.y = bot.yaw;
+    });
+    this._updateMenuCamera();
+  }
+
+  previewMode(mode) {
+    if (this.state !== 'menu') return;
+    this._assignTeams(mode === 'team' ? 'team' : 'ffa');
+    this._setActiveMap(MAPS[this.matchMode]);
+    this._initShowcase();
   }
 
   beginPlaying() {
@@ -402,7 +449,7 @@ export class Game {
       this._spawnEntityTeam(entity, now, protect);
       return;
     }
-    const candidates = MAP.spawns;
+    const candidates = this.activeMap.spawns;
     let best = candidates[0];
 
     if (!preferredFirst) {
@@ -419,7 +466,10 @@ export class Game {
           if (e === entity || !e.alive) continue;
           if (Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 3.0) occupied -= 16;
         }
-        const score = Math.min(minDist, 40) + occupied + Math.random() * 5;
+        // FFA harus menjaga engagement aktif, namun jangan respawn tepat di hadapan musuh.
+        const desired = 12;
+        const distanceScore = minDist < 7 ? minDist - 18 : -Math.abs(minDist - desired) * 0.42;
+        const score = distanceScore + occupied + Math.random() * 5;
         if (score > bestScore) { bestScore = score; best = c; }
       }
     }
@@ -429,7 +479,7 @@ export class Game {
 
   /** Respawn TIM: pakai zona tim sendiri, pilih titik terjauh dari musuh. */
   _spawnEntityTeam(entity, now, protect = true) {
-    const own = (entity.team === 'blue' ? MAP.teamSpawns.blue : MAP.teamSpawns.red) || MAP.spawns;
+    const own = (entity.team === 'blue' ? this.activeMap.teamSpawns.blue : this.activeMap.teamSpawns.red) || this.activeMap.spawns;
     const enemies = this.entities.filter((e) => e !== entity && e.alive && e.ffaId !== entity.ffaId);
     let best = own[0];
     let bestScore = -Infinity;
@@ -439,7 +489,13 @@ export class Game {
         const d = Math.hypot(e.pos.x - c.x, e.pos.z - c.z);
         if (d < minDist) minDist = d;
       }
-      const score = minDist + Math.random() * 4;
+      let allyClearance = 60;
+      for (const e of this.entities) {
+        if (e === entity || !e.alive || e.ffaId !== entity.ffaId) continue;
+        allyClearance = Math.min(allyClearance, Math.hypot(e.pos.x - c.x, e.pos.z - c.z));
+      }
+      const crowdPenalty = Math.max(0, 5 - allyClearance) * 8;
+      const score = minDist - crowdPenalty + Math.random() * 4;
       if (score > bestScore) { bestScore = score; best = c; }
     }
     this._placeEntity(entity, best, now, protect);

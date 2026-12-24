@@ -67,6 +67,9 @@ async function boot() {
       if (game) game.onSettingsChanged();
     },
     handlers: {
+      onModeChange: (mode) => {
+        if (game?.state === 'menu') game.previewMode(mode);
+      },
       onPlay: (mode) => {
         enterFullscreen();
         audio.unlock();
@@ -85,6 +88,7 @@ async function boot() {
         toggleFullscreen();
       },
       onOpenLayout: () => {
+        ui.enterLayoutEditor();
         layoutEditor?.open();
       },
     },
@@ -97,6 +101,7 @@ async function boot() {
       if (game) game.handlePointerLockLost();
     },
   });
+  input.setPauseHandler(() => game?.pauseGame());
   applyLayout(getLayout());
   updateOrientation();
 
@@ -104,6 +109,9 @@ async function boot() {
   layoutEditor = new LayoutEditor({
     audio,
     notify: (msg) => ui.toast(msg),
+    onClose: () => {
+      ui.exitLayoutEditor();
+    },
   });
 
   // --- loading model ---

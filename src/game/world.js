@@ -7,30 +7,68 @@ import { MAP, wallColor, wallTopColor } from './mapData.js';
 // ============================================================================
 
 export class World {
-  constructor(scene) {
+  constructor(scene, map = MAP) {
     this.scene = scene;
-    this.walls = MAP.walls;
+    this.map = map;
+    this.walls = map.walls;
     this.colliders = [];
-    this.group = new THREE.Group();
-    scene.add(this.group);
+    this.group = null;
 
     this._buildLights();
+    this._buildMap();
+  }
+
+  _buildMap() {
+    this.group = new THREE.Group();
+    this.scene.add(this.group);
+    this.walls = this.map.walls;
+    this.colliders = [];
     this._buildFloor();
     this._buildWalls();
+  }
+
+  setMap(map) {
+    if (map === this.map) return;
+    this._disposeGroup(this.group);
+    this.map = map;
+    this._buildMap();
+  }
+
+  _disposeGroup(group) {
+    if (!group) return;
+    this.scene.remove(group);
+    group.traverse((obj) => {
+      obj.geometry?.dispose();
+      const disposeMaterial = (material) => {
+        material?.map?.dispose();
+        material?.dispose();
+      };
+      if (Array.isArray(obj.material)) obj.material.forEach(disposeMaterial);
+      else disposeMaterial(obj.material);
+    });
+  }
+
+  dispose() {
+    this._disposeGroup(this.group);
+    for (const light of this._lights || []) this.scene.remove(light);
+    this._lights = [];
   }
 
   _buildLights() {
     // Lampu netral: cukup terang untuk membaca bentuk, tidak memutihkan warna.
     const hemi = new THREE.HemisphereLight(0xd4d9ec, 0x1c1a24, 1.95);
     this.scene.add(hemi);
+    this._lights = [hemi];
 
     const sun = new THREE.DirectionalLight(0xfff6ec, 2.35);
     sun.position.set(18, 36, 22);
     this.scene.add(sun);
+    this._lights.push(sun);
 
     const rim = new THREE.DirectionalLight(0xa9bcdf, 0.85);
     rim.position.set(-25, 14, -20);
     this.scene.add(rim);
+    this._lights.push(rim);
   }
 
   _buildFloor() {
@@ -41,43 +79,45 @@ export class World {
     c.height = H;
     const ctx = c.getContext('2d');
 
-    const spanX = MAP.halfW * 2;
-    const spanZ = MAP.halfD * 2;
+    const map = this.map;
+    const spanX = map.halfW * 2;
+    const spanZ = map.halfD * 2;
 
-    // dasar gelap netral dengan sentuhan biru-ungu redup
+    // Lantai bertema netral agar identitas kedua arena tetap mudah dibaca.
     const bg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.62);
-    bg.addColorStop(0, '#232333');
-    bg.addColorStop(0.6, '#1a1a26');
-    bg.addColorStop(1, '#101018');
+    const floorColors = map.theme?.floor || ['#232333', '#1a1a26', '#101018'];
+    bg.addColorStop(0, floorColors[0]);
+    bg.addColorStop(0.6, floorColors[1]);
+    bg.addColorStop(1, floorColors[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     const sx = W / spanX;
     const sz = H / spanZ;
-    const px = (x) => (x + MAP.halfW) * sx;
-    const pz = (z) => (z + MAP.halfD) * sz;
+    const px = (x) => (x + map.halfW) * sx;
+    const pz = (z) => (z + map.halfD) * sz;
 
     // grid tipis tiap 4 unit, aksen tiap 16 unit
-    for (let x = -MAP.halfW; x <= MAP.halfW; x += 4) {
+    for (let x = -map.halfW; x <= map.halfW; x += 4) {
       const major = x % 16 === 0;
-      ctx.strokeStyle = major ? 'rgba(120, 140, 190, 0.16)' : 'rgba(90, 100, 140, 0.08)';
+      ctx.strokeStyle = major ? 'rgba(175, 185, 185, 0.14)' : 'rgba(145, 155, 155, 0.07)';
       ctx.lineWidth = major ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(px(x), 0); ctx.lineTo(px(x), H); ctx.stroke();
     }
-    for (let z = -MAP.halfD; z <= MAP.halfD; z += 4) {
+    for (let z = -map.halfD; z <= map.halfD; z += 4) {
       const major = z % 16 === 0;
-      ctx.strokeStyle = major ? 'rgba(120, 140, 190, 0.16)' : 'rgba(90, 100, 140, 0.08)';
+      ctx.strokeStyle = major ? 'rgba(175, 185, 185, 0.14)' : 'rgba(145, 155, 155, 0.07)';
       ctx.lineWidth = major ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(0, pz(z)); ctx.lineTo(W, pz(z)); ctx.stroke();
     }
 
-    // cincin tipis di tengah (aksen lembut, bukan silau)
+    // Marka pusat yang lembut, dengan warna berbeda pada tiap map.
     const cx = W / 2;
     const cy = H / 2;
     for (const [r, alpha, lw, col] of [
-      [140, 0.08, 14, '120, 160, 220'],
-      [140, 0.30, 2, '120, 180, 230'],
-      [86, 0.18, 1.5, '180, 140, 200'],
+      [140, 0.07, 12, map.id === 'reactor-yard' ? '94, 170, 160' : '210, 155, 95'],
+      [140, 0.22, 2, map.id === 'reactor-yard' ? '110, 190, 175' : '220, 175, 115'],
+      [86, 0.13, 1.5, map.id === 'reactor-yard' ? '150, 165, 130' : '155, 175, 165'],
     ]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -87,15 +127,24 @@ export class World {
     }
 
     // garis tengah tipis memanjang (orientasi lane)
-    ctx.strokeStyle = 'rgba(140, 160, 210, 0.12)';
+    ctx.strokeStyle = 'rgba(175, 185, 185, 0.11)';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(px(0), pz(-MAP.halfD)); ctx.lineTo(px(0), pz(MAP.halfD)); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(px(-MAP.halfW), pz(0)); ctx.lineTo(px(MAP.halfW), pz(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(0), pz(-map.halfD)); ctx.lineTo(px(0), pz(map.halfD)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px(-map.halfW), pz(0)); ctx.lineTo(px(map.halfW), pz(0)); ctx.stroke();
 
     // bingkai tipis di batas interior
-    ctx.strokeStyle = 'rgba(110, 130, 180, 0.35)';
+    ctx.strokeStyle = 'rgba(175, 185, 185, 0.32)';
     ctx.lineWidth = 3;
-    ctx.strokeRect(px(-MAP.halfW), pz(-MAP.halfD), spanX * sx, spanZ * sz);
+    ctx.strokeRect(px(-map.halfW), pz(-map.halfD), spanX * sx, spanZ * sz);
+
+    ctx.fillStyle = map.theme?.accent || '#d99a57';
+    ctx.globalAlpha = 0.22;
+    if (map.id === 'scrapyard-circuit') {
+      for (const x of [-28, 28]) ctx.fillRect(px(x) - 5, pz(-22), 10, pz(22) - pz(-22));
+    } else {
+      for (const z of [-20, 0, 20]) ctx.fillRect(px(-40), pz(z) - 5, px(40) - px(-40), 10);
+    }
+    ctx.globalAlpha = 1;
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -165,7 +214,7 @@ export class World {
   // ---------------------------------------------------------------------------
 
   isBlocked(x, z, r = 0) {
-    const b = MAP.bounds;
+    const b = this.map.bounds;
     if (x < b.minX + r || x > b.maxX - r || z < b.minZ + r || z > b.maxZ - r) return true;
     for (let i = 0; i < this.colliders.length; i++) {
       const c = this.colliders[i];
@@ -175,7 +224,7 @@ export class World {
   }
 
   clampToBounds(pos, r = 0) {
-    const b = MAP.bounds;
+    const b = this.map.bounds;
     pos.x = Math.max(b.minX + r, Math.min(b.maxX - r, pos.x));
     pos.z = Math.max(b.minZ + r, Math.min(b.maxZ - r, pos.z));
   }
@@ -234,40 +283,45 @@ export class World {
     c.height = height;
     const ctx = c.getContext('2d');
     const pad = 4;
-    const sx = (width - pad * 2) / (MAP.halfW * 2);
-    const sy = (height - pad * 2) / (MAP.halfD * 2);
+    const map = this.map;
+    const sx = (width - pad * 2) / (map.halfW * 2);
+    const sy = (height - pad * 2) / (map.halfD * 2);
     const s = Math.min(sx, sy);
-    const offX = (width - MAP.halfW * 2 * s) / 2;
-    const offY = (height - MAP.halfD * 2 * s) / 2;
+    const offX = (width - map.halfW * 2 * s) / 2;
+    const offY = (height - map.halfD * 2 * s) / 2;
     this._minimapTransform = { s, offX, offY };
 
     ctx.fillStyle = 'rgba(9, 9, 16, 0.92)';
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = 'rgba(26, 26, 40, 0.9)';
-    ctx.fillRect(offX, offY, MAP.halfW * 2 * s, MAP.halfD * 2 * s);
+    ctx.fillRect(offX, offY, map.halfW * 2 * s, map.halfD * 2 * s);
 
     // border
-    ctx.strokeStyle = 'rgba(120, 140, 190, 0.45)';
+    ctx.strokeStyle = 'rgba(175, 185, 185, 0.42)';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(offX, offY, MAP.halfW * 2 * s, MAP.halfD * 2 * s);
+    ctx.strokeRect(offX, offY, map.halfW * 2 * s, map.halfD * 2 * s);
 
-    // zona tim (hanya relevan di mode TIM, tapi membantu orientasi)
-    ctx.fillStyle = 'rgba(94, 234, 212, 0.07)';
-    ctx.fillRect(offX, offY + MAP.halfD * s, MAP.halfW * 2 * s, MAP.halfD * s);
-    ctx.fillStyle = 'rgba(255, 79, 163, 0.07)';
-    ctx.fillRect(offX, offY, MAP.halfW * 2 * s, MAP.halfD * s);
+    if (map.teamSpawns?.blue?.length && map.teamSpawns?.red?.length) {
+      const averageX = (points) => points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const blueOnLeft = averageX(map.teamSpawns.blue) < averageX(map.teamSpawns.red);
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.07)';
+      ctx.fillRect(blueOnLeft ? offX : offX + map.halfW * s, offY, map.halfW * s, map.halfD * 2 * s);
+      ctx.fillStyle = 'rgba(255, 79, 163, 0.07)';
+      ctx.fillRect(blueOnLeft ? offX + map.halfW * s : offX, offY, map.halfW * s, map.halfD * 2 * s);
+    }
 
     const colors = {
-      pillar: '#9a8ac4',
-      crate: '#a4789e',
-      cover: '#6d80a8',
+      landmark: '#e3ad64',
+      pillar: '#a89b80',
+      crate: '#a17c56',
+      cover: '#718a8d',
     };
     for (const w of this.walls) {
       if (w.kind === 'boundary') continue;
       ctx.fillStyle = colors[w.kind] || '#6d80a8';
       ctx.fillRect(
-        offX + (w.x - w.w / 2 + MAP.halfW) * s,
-        offY + (w.z - w.d / 2 + MAP.halfD) * s,
+        offX + (w.x - w.w / 2 + map.halfW) * s,
+        offY + (w.z - w.d / 2 + map.halfD) * s,
         Math.max(1.5, w.w * s),
         Math.max(1.5, w.d * s)
       );
@@ -277,6 +331,6 @@ export class World {
 
   minimapPoint(x, z) {
     const t = this._minimapTransform;
-    return { x: t.offX + (x + MAP.halfW) * t.s, y: t.offY + (z + MAP.halfD) * t.s };
+    return { x: t.offX + (x + this.map.halfW) * t.s, y: t.offY + (z + this.map.halfD) * t.s };
   }
 }

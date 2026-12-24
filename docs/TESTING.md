@@ -7,7 +7,7 @@ node --check src/main.js   # dan file JS lain di src/
 npm run build
 ```
 
-Build sukses: JS ±679 KB (≈180 KB gzip), CSS ±49 KB (≈18 KB gzip), font, `models/robot.glb` (436 KB), `favicon.svg`.
+Build sukses pada pemeriksaan terakhir: JS ±686 KB (≈182 KB gzip), CSS ±49 KB (≈18 KB gzip), font, `models/robot.glb` (436 KB), `favicon.svg`.
 
 ## 2. Smoke Test Headless Chrome (CDP) — v3.1
 
@@ -16,6 +16,7 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 ### A. Menu, Modal, Pengaturan
 - State `menu`, `body.is-touch`, judul `MY FPS ARCADE — Skor Attack`, brand memakai font `Press Start 2P`.
 - HUD/score/panel komputasi `backdrop-filter: none` (blur benar-benar dihapus).
+- Settings dari menu kembali ke menu; Settings dari Pause (termasuk Escape/tutup) kembali ke Pause. Tes unit ringan untuk alur ini mempertahankan `app.dataset.state='paused'`.
 - Modal Cara Bermain & Pengaturan tampil rapi dan muat di tinggi 412 px; pengaturan tersimpan & bertahan setelah reload (sensitivitas, volume, kualitas, kesulitan, haptics, showFps).
 
 ### B. Layout Editor & Template
@@ -28,15 +29,19 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - **Persistensi reload**: setelah reload, membuka editor kembali menunjukkan layout tersimpan diterapkan (contoh fire `x 0.8, y 0.7009, scale 1.2`, lebar 134 px, posisi 80%/70.1%).
 - Editor juga berfungsi di desktop (mouse drag, kontrol tetap muncul).
 
-### C. Mulai Match & HUD
-- Klik `MAIN` → `countdown` → `playing`; 6 entity, 5 bot, 12 pickup (`medkit:4, overdrive:4, shield:4`). Mode default FFA (`ffaId` 0..5), arena 88×64.
-- Pemain spawn `(0,0,24)` menghadap tengah; timer 01:30; HUD skor/combo/killfeed/minimap tampil; panel ammo/reload tidak ada lagi.
+### C. Mulai Match, Map & HUD
+- Pilih FFA → hint/map tag `SCRAPYARD CIRCUIT`; pilih TIM → hint/map tag `REACTOR YARD`. Preview menu dan map aktif ikut berganti tanpa selector map tambahan.
+- Klik `MAIN` → `countdown` → `playing`; 6 entity, 5 bot, map-specific pickups. Mode FFA (`ffaId` 0..5), grid nav 36×28; pemain mulai di `(0,0,23)`.
+- TIM: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk; pemain dan 2 sekutu muncul di barat, musuh di timur; nav grid 44×30.
+- Pickup: Scrapyard 9 titik; Reactor Yard 10 titik.
+- Timer 01:30 FFA; HUD skor/combo/killfeed/minimap tampil; panel ammo/reload tidak ada lagi.
 - Ukuran & posisi default (viewport 915×412): FIRE 112 px @ (841,340), DASH 78 px @ (734,357), LOMPAT 62 px @ (734,277), joystick 112 px @ (72,340) — tidak bertumpuk.
 - Render: draw call ±84 saat awal bermain, ±10,4 rb segitiga, pixel ratio Auto mulai 0,92 lalu turun otomatis mengikuti FPS (headless SwiftShader: 58 FPS pada 0,64×).
 
 ### D. Kontrol HP (PointerEvent sintetis) & Dash
-- Drag area bidik → `lookDX/lookDY` terakumulasi tanpa menembak.
-- Drag di tombol FIRE → yaw/pitch berubah sambil tetap menembak (`firing=true`), jari kedua di area bidik ikut menggerakkan kamera.
+- Drag sisi kiri di luar posisi joystick → `moveX/moveY` berubah dan joystick mengambang mengikuti titik sentuh; `lookDX/lookDY` tetap 0.
+- Drag sisi kanan → `lookDX/lookDY` berubah tanpa menembak dan gerak tetap 0.
+- FIRE + pointer kedua pada sisi kanan → menembak sambil membidik; sentuh aksi di posisi tombol tidak mengubah aim. Sintetis PointerEvent mengonfirmasi pemisahan zona dan aim+fire multi-touch.
 - Tombol **DASH**: `z 20 → 17,55` dalam 60 ms, FOV 72 → 77, `dashUntil > now`, tombol class `cooldown`, label `1.6s`; setelah 320 ms total `z 14,63`, FOV kembali 72.
 - PC: `W` 400 ms → z 20 → 15,39; `Shift` → dash (z 20 → 17,75 dalam 70 ms, FOV 77); `Spasi` → `pos.y 0,78`; menahan tembak 600 ms → 4 tembakan (tanpa panel ammo); jeda/ lanjut berfungsi.
 
@@ -55,15 +60,20 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - **Hasil**: skor 1.500 → rank **C**, `NEW BEST!` tampil, statistik `KILL 4 / MATI 1 / COMBO TERBAIK ×4 / AKURASI`, tersimpan di `myfps:stats:v3` (`bestScore 1500, bestRank C, bestCombo 4`). `MAIN LAGI` → countdown dengan skor/kill/combo kembali 0; `MENU UTAMA` menampilkan rekor di menu.
 
 ### F. AI & Map (observasi 10–12 dtk)
-- FFA pada map 88×64: bot bergerak 16–62 unit per 12 dtk (tidak stuck); state PATROL/COMBAT/HEAL/dead-respawn berjalan; kill bot (termasuk bot vs bot) tetap terjadi; pemain yang diam bisa terkena damage/mati.
-- NavGrid otomatis 44×32 sel untuk arena 88×64; sekitar 32% titik acak di dalam batas tertutup tembok (ruang tetap terbuka dan bernavigasi).
-- Tidak ada error konsol di seluruh skenario mobile maupun desktop.
+- Scrapyard: grid bebas tersambung 36×28, semua spawn/pickup berada di lantai bebas; Reactor Yard: grid utama tersambung 44×30, semua titik spawn/pickup bebas. Pemeriksaan A* pairwise antartitik (spawn, pickup, player spawn) lulus tanpa path kosong.
+- Observasi bot 12 dtk pada kedua map dan pengambilan pickup saat runtime masih perlu diverifikasi manual.
+- Tidak ada error konsol lintas seluruh skenario mobile maupun desktop (manual/regresi browser penuh masih perlu dijalankan ulang untuk revisi map saat ini).
 
 ### F2. Mode TIM (3v3)
-- Menu: memilih TIM mengubah hint menjadi `TIM: kamu + 2 sekutu vs 3 bot · 2 menit` dan tag-mode HUD `TIM 3v3`.
-- Saat mulai: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk, pemain spawn di zona biru `(0, 28)`, HUD skor tim tampil `BIRU 0 vs 0 MERAH`.
+- Menu: memilih TIM mengubah hint menjadi `REACTOR YARD · kamu + 2 sekutu vs 3 bot · 2 menit` dan preview/map tag ke `REACTOR YARD`.
+- Saat mulai: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk, pemain spawn di zona biru sisi barat, HUD skor tim tampil `BIRU 0 vs 0 MERAH`.
 - Kill tim menambah skor tim (mis. `0:1`); hasil menampilkan `SKOR ATTACK · TIM`, eyebrow pemenang (`TIM BIRU MENANG` / `TIM MERAH MENANG` / `SERI`), rank margin, dan statistik `TIM BIRU n / TIM MERAH m`.
 - `MAIN LAGI` mengulang mode TIM.
+
+### F3. Pause → Pengaturan
+- Tekan Escape/tombol jeda, pilih PENGATURAN; panel pause tergantikan settings tanpa resume.
+- SELESAI/tutup mengembalikan panel pause; timer, posisi, bot, pickup, dan countdown tidak maju selama flow ini.
+- Dari Settings buka Layout Editor, SELESAI kembali ke Settings, lalu SELESAI kembali ke Pause; tes alur screen terisolasi lulus. Verifikasi browser/perangkat penuh tetap manual.
 
 ### G. Portrait / Orientasi
 - Saat playing lalu viewport diubah ke portrait: `body.is-portrait` aktif, overlay "PUTAR HP KE LANDSCAPE" tampil, game otomatis `paused` dan modal jeda muncul; kembali ke landscape overlay hilang dan `LANJUT` melanjutkan permainan.
@@ -81,7 +91,7 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 1. Refresh `my-fpsgame.vercel.app` di HP landscape → menu arcade neon tampil, rekor terlihat.
 2. **Pengaturan → Atur Layout Tombol**: geser FIRE/DASH/LOMPAT, ubah ukuran, **UNDUH TEMPLATE**, lalu **UPLOAD** file yang sama → posisi kembali sesuai.
 3. Pilih **FFA** atau **TIM** di menu, lalu `MAIN` → fullscreen otomatis, countdown 3-2-1.
-4. Joystick + FIRE (geser di FIRE untuk bidik) + DASH + LOMPAT terasa responsif; tombol DASH menampilkan cooldown.
+4. Sentuh kiri di beberapa posisi: hanya gerak dan joystick muncul di bawah jempol. Geser kanan: hanya aim. Uji FIRE + aim dengan dua jari, serta DASH/LOMPAT bersamaan tanpa mengubah aim.
 5. Tembak bot → health bar pink muncul; headshot → `HEADSHOT` + `+150`; kill cepat beruntun → `DOUBLE KILL` / `RAMPAGE!` + combo pill ×2..×8.
 6. Ambil medkit, overdrive (tembak jadi cepat, aksen senjata emas), shield (chip SHIELD, damage pertama memakan shield).
 7. Mati → overlay TEWAS, respawn ±2 dtk, combo reset, HP penuh.

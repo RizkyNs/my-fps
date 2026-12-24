@@ -1,6 +1,6 @@
 // ============================================================================
-// Input: keyboard + mouse (pointer lock) dan kontrol sentuh:
-// joystick, drag aim, FIRE (bisa digeser untuk bidik), DASH, LOMPAT.
+// Input: keyboard + mouse (pointer lock) dan kontrol sentuh zona kiri/kanan,
+// joystick, FIRE, DASH, dan LOMPAT.
 // ============================================================================
 
 export class Input {
@@ -30,14 +30,13 @@ export class Input {
     this._lookLastX = 0;
     this._lookLastY = 0;
     this._fireId = null;
-    this._fireLastX = 0;
-    this._fireLastY = 0;
 
     this.el = {
       joystickZone: document.getElementById('joystick-zone'),
       joystickBase: document.getElementById('joystick-base'),
       joystickStick: document.getElementById('joystick-stick'),
       lookZone: document.getElementById('look-zone'),
+      moveZone: document.getElementById('move-zone'),
       btnFire: document.getElementById('btn-fire'),
       btnJump: document.getElementById('btn-jump'),
       btnDash: document.getElementById('btn-dash'),
@@ -51,7 +50,7 @@ export class Input {
   // Touch
   // -------------------------------------------------------------------------
   _bindTouch() {
-    const { joystickZone, joystickBase, joystickStick, lookZone, btnFire, btnJump, btnDash } = this.el;
+    const { joystickZone, joystickBase, joystickStick, lookZone, moveZone, btnFire, btnJump, btnDash } = this.el;
 
     const updateJoy = (e) => {
       let dx = e.clientX - this._joyCX;
@@ -70,32 +69,67 @@ export class Input {
       joystickStick.style.transform = 'translate(-50%, -50%)';
     };
 
-    joystickZone.addEventListener('pointerdown', (e) => {
+    const startJoy = (e, floating = false) => {
       if (!this.enabled) return;
       e.preventDefault();
+      e.stopPropagation();
       this._joyId = e.pointerId;
-      // Ukur posisi & radius sekali saat sentuhan mulai (hemat layout read).
       const rect = joystickBase.getBoundingClientRect();
-      this._joyCX = rect.left + rect.width / 2;
-      this._joyCY = rect.top + rect.height / 2;
-      this._joyRadius = rect.width * 0.38;
-      try { joystickZone.setPointerCapture(e.pointerId); } catch { /* */ }
+      this._joyRadius = Math.max(34, Math.min(58, rect.width * 0.38));
+      if (floating) {
+        this._joyStyle = {
+          left: joystickZone.style.left,
+          top: joystickZone.style.top,
+        };
+        const half = window.innerWidth * 0.5;
+        this._joyCX = Math.max(this._joyRadius + 8, Math.min(half - this._joyRadius - 8, e.clientX));
+        this._joyCY = Math.max(this._joyRadius + 8, Math.min(window.innerHeight - this._joyRadius - 8, e.clientY));
+        joystickZone.style.left = `${this._joyCX}px`;
+        joystickZone.style.top = `${this._joyCY}px`;
+      } else {
+        this._joyCX = rect.left + rect.width / 2;
+        this._joyCY = rect.top + rect.height / 2;
+      }
+      joystickZone.classList.add('active');
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* */ }
       updateJoy(e);
+    };
+    joystickZone.addEventListener('pointerdown', (e) => startJoy(e, true));
+    this.el.moveZone.addEventListener('pointerdown', (e) => {
+      if (e.clientX < window.innerWidth * 0.5) startJoy(e, true);
     });
     joystickZone.addEventListener('pointermove', (e) => {
       if (this._joyId !== e.pointerId) return;
       e.preventDefault();
       updateJoy(e);
     });
-    const joyEnd = (e) => { if (this._joyId === e.pointerId) resetJoy(); };
+    this.el.moveZone.addEventListener('pointermove', (e) => {
+      if (this._joyId !== e.pointerId) return;
+      e.preventDefault();
+      updateJoy(e);
+    });
+    const joyEnd = (e) => {
+      if (this._joyId !== e.pointerId) return;
+      resetJoy();
+      joystickZone.classList.remove('active');
+      if (this._joyStyle) {
+        joystickZone.style.left = this._joyStyle.left;
+        joystickZone.style.top = this._joyStyle.top;
+        this._joyStyle = null;
+      }
+    };
     joystickZone.addEventListener('pointerup', joyEnd);
     joystickZone.addEventListener('pointercancel', joyEnd);
     joystickZone.addEventListener('lostpointercapture', joyEnd);
+    this.el.moveZone.addEventListener('pointerup', joyEnd);
+    this.el.moveZone.addEventListener('pointercancel', joyEnd);
+    this.el.moveZone.addEventListener('lostpointercapture', joyEnd);
 
-    // Area bidik: drag di mana saja pada layar (di luar tombol) → aim, tanpa menembak.
+    // Hanya area kanan layar yang membidik. Kiri selalu khusus gerak.
     lookZone.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
       e.preventDefault();
+      e.stopPropagation();
       this._lookId = e.pointerId;
       this._lookLastX = e.clientX;
       this._lookLastY = e.clientY;
@@ -114,26 +148,16 @@ export class Input {
     lookZone.addEventListener('pointercancel', lookEnd);
     lookZone.addEventListener('lostpointercapture', lookEnd);
 
-    // Tombol FIRE: tahan untuk menembak + geser untuk membidik sambil menembak.
+    // FIRE hanya menembak; bidikan selalu eksklusif ke zona kanan.
     const fireDown = (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (!this.enabled) return;
       this._fireId = e.pointerId;
-      this._fireLastX = e.clientX;
-      this._fireLastY = e.clientY;
       this.firing = true;
       btnFire.classList.add('held');
       try { btnFire.setPointerCapture(e.pointerId); } catch { /* */ }
     };
-    btnFire.addEventListener('pointermove', (e) => {
-      if (this._fireId !== e.pointerId) return;
-      e.preventDefault();
-      this.lookDX += e.clientX - this._fireLastX;
-      this.lookDY += e.clientY - this._fireLastY;
-      this._fireLastX = e.clientX;
-      this._fireLastY = e.clientY;
-    });
     const fireUp = (e) => {
       if (this._fireId !== null && e.pointerId !== this._fireId) return;
       this._fireId = null;
@@ -169,6 +193,11 @@ export class Input {
   _bindDesktop() {
     const gameKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'];
     document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.enabled && this.onPauseRequested) {
+        e.preventDefault();
+        this.onPauseRequested();
+        return;
+      }
       if (gameKeys.includes(e.code) && this.enabled) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
@@ -233,6 +262,10 @@ export class Input {
     if (!enabled) this.reset();
   }
 
+  setPauseHandler(handler) {
+    this.onPauseRequested = handler;
+  }
+
   reset() {
     this.keys.clear();
     this.firing = false;
@@ -245,9 +278,13 @@ export class Input {
     this._joyId = null;
     this._lookId = null;
     this._fireId = null;
-    this._fireLastX = 0;
-    this._fireLastY = 0;
+    if (this.el.joystickZone && this._joyStyle) {
+      this.el.joystickZone.style.left = this._joyStyle.left;
+      this.el.joystickZone.style.top = this._joyStyle.top;
+      this._joyStyle = null;
+    }
     if (this.el.joystickStick) this.el.joystickStick.style.transform = 'translate(-50%, -50%)';
+    this.el.joystickZone?.classList.remove('active');
     this.el.btnFire?.classList.remove('held');
     this.el.btnJump?.classList.remove('held');
     this.el.btnDash?.classList.remove('held');

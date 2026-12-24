@@ -2,6 +2,24 @@
 
 Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 
+## Belum dirilis — Kontrol sentuh, pause/settings, dan map per mode
+
+### Input & Flow UI
+- Sentuhan pada separuh kiri layar khusus gerak dengan joystick mengambang; separuh kanan khusus aim. FIRE tetap aksi tembak dan multi-touch memungkinkan aim sambil firing.
+- Pause → PENGATURAN mengganti panel pause, bukan resume; SELESAI/tutup kembali ke Pause. Layout Editor kembali ke Settings, lalu Pause.
+
+### Map
+- FFA otomatis memakai **Scrapyard Circuit** (loop kompak, workshop/depot, yard tengah dan rotasi/flank luar).
+- TIM otomatis memakai **Reactor Yard** (tiga lane, cross-links, reaktor sebagai area konflik dan spawn sisi berlawanan).
+- World, collision, NavGrid, pickup, preview menu dan minimap mengikuti map aktif. Tidak ada selector map terpisah.
+- Navigasi tetap satu lantai agar aman dengan sistem collision/pathfinding saat ini; map ditujukan untuk keterbacaan dan performa HP landscape.
+
+### Dokumentasi
+- `README.md`, `docs/GAME_DESIGN.md`, `docs/ARCHITECTURE.md`, dan `docs/TESTING.md` diperbarui untuk kontrol dan map baru.
+
+### Diperbarui — Kontrol sentuh
+- Bidik layar dibatasi hanya ke sisi kanan; menggeser tombol FIRE tetap menembak tanpa mengubah aim.
+
 ## [3.1.0] — 2026-12-24 — Map lebih luas, mode TIM, warna lebih tenang
 
 Umpan balik: map FFA terasa sempit dan bentuknya kurang cocok, warna map terlalu menyilaukan sehingga musuh sulit terlihat, dan ingin bisa memilih TIM atau FFA saat menekan MAIN.
