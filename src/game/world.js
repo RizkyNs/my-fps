@@ -25,6 +25,7 @@ export class World {
     this.colliders = [];
     this._buildFloor();
     this._buildWalls();
+    this._buildLandmarks();
   }
 
   setMap(map) {
@@ -97,6 +98,27 @@ export class World {
     const px = (x) => (x + map.halfW) * sx;
     const pz = (z) => (z + map.halfD) * sz;
 
+    if (map.theme?.districts) {
+      for (const district of map.theme.districts) {
+        const left = px(district.x - district.w / 2);
+        const top = pz(district.z - district.d / 2);
+        const width = district.w * sx;
+        const height = district.d * sz;
+        ctx.globalAlpha = 0.13;
+        ctx.fillStyle = district.color;
+        ctx.fillRect(left, top, width, height);
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = district.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(left, top, width, height);
+        ctx.globalAlpha = 0.9;
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(district.name, px(district.x), pz(district.z), width - 16);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     // grid tipis tiap 4 unit, aksen tiap 16 unit
     for (let x = -map.halfW; x <= map.halfW; x += 4) {
       const major = x % 16 === 0;
@@ -111,13 +133,43 @@ export class World {
       ctx.beginPath(); ctx.moveTo(0, pz(z)); ctx.lineTo(W, pz(z)); ctx.stroke();
     }
 
+    // Wharf/deck markings and cargo lanes add environmental structure beyond the AABB cover.
+    if (map.theme?.layout === 'harbor') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(237, 190, 112, 0.36)';
+      ctx.lineWidth = 2;
+      for (const z of [-35, -12, 35]) {
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath(); ctx.moveTo(px(-48), pz(z)); ctx.lineTo(px(48), pz(z)); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(111, 166, 168, 0.32)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px(15), pz(-37), px(44) - px(15), pz(-15) - pz(-37));
+      ctx.strokeRect(px(-50), pz(-37), px(-13) - px(-50), pz(-10) - pz(-37));
+      ctx.restore();
+    } else if (map.theme?.layout === 'tidal') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(107, 190, 180, 0.35)';
+      ctx.lineWidth = 2;
+      for (const z of [-25, 0, 25]) {
+        ctx.setLineDash([18, 9]);
+        ctx.beginPath(); ctx.moveTo(px(-50), pz(z)); ctx.lineTo(px(50), pz(z)); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(109, 178, 172, 0.38)';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(px(-10), pz(-12), px(10) - px(-10), pz(12) - pz(-12));
+      ctx.restore();
+    }
+
     // Marka pusat yang lembut, dengan warna berbeda pada tiap map.
     const cx = W / 2;
     const cy = H / 2;
     for (const [r, alpha, lw, col] of [
-      [140, 0.07, 12, map.id === 'reactor-yard' ? '94, 170, 160' : '210, 155, 95'],
-      [140, 0.22, 2, map.id === 'reactor-yard' ? '110, 190, 175' : '220, 175, 115'],
-      [86, 0.13, 1.5, map.id === 'reactor-yard' ? '150, 165, 130' : '155, 175, 165'],
+      [140, 0.07, 12, map.theme?.layout === 'tidal' ? '94, 170, 160' : '210, 155, 95'],
+      [140, 0.22, 2, map.theme?.layout === 'tidal' ? '110, 190, 175' : '220, 175, 115'],
+      [86, 0.13, 1.5, map.theme?.layout === 'tidal' ? '150, 165, 130' : '155, 175, 165'],
     ]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -139,10 +191,10 @@ export class World {
 
     ctx.fillStyle = map.theme?.accent || '#d99a57';
     ctx.globalAlpha = 0.22;
-    if (map.id === 'scrapyard-circuit') {
+    if (map.theme?.layout === 'harbor') {
       for (const x of [-28, 28]) ctx.fillRect(px(x) - 5, pz(-22), 10, pz(22) - pz(-22));
     } else {
-      for (const z of [-20, 0, 20]) ctx.fillRect(px(-40), pz(z) - 5, px(40) - px(-40), 10);
+      for (const z of [-25, 0, 25]) ctx.fillRect(px(-50), pz(z) - 5, px(50) - px(-50), 10);
     }
     ctx.globalAlpha = 1;
 
@@ -206,6 +258,90 @@ export class World {
       const capMesh = new THREE.Mesh(capGeo, new THREE.MeshBasicMaterial({ color: wallTopColor(kind), toneMapped: false }));
       this.group.add(capMesh);
       entry.caps.forEach((g) => g.dispose());
+    }
+  }
+
+  _buildLandmarks() {
+    const palette = new Map([
+      ['frame', { color: 0x45585a, emissive: 0x182729 }],
+      ['signal', { color: 0xe9ad4b, emissive: 0x70420e }],
+      ['water', { color: 0x5b9c98, emissive: 0x173a3a }],
+    ]);
+    const parts = new Map([...palette.keys()].map((key) => [key, []]));
+    const addLandmarkCollider = (x, z, w, d, h) => this.colliders.push({
+      minX: x - w / 2, maxX: x + w / 2,
+      minZ: z - d / 2, maxZ: z + d / 2,
+      h, kind: 'landmark',
+    });
+    const box = (key, x, y, z, w, h, d, solid = false) => {
+      const geometry = new THREE.BoxGeometry(w, h, d);
+      geometry.translate(x, y, z);
+      parts.get(key).push(geometry);
+      if (solid) addLandmarkCollider(x, z, w, d, y + h / 2);
+    };
+    const cylinder = (key, x, y, z, radius, height, solid = false) => {
+      const geometry = new THREE.CylinderGeometry(radius, radius, height, 10);
+      geometry.translate(x, y, z);
+      parts.get(key).push(geometry);
+      if (solid) addLandmarkCollider(x, z, radius * 2, radius * 2, y + height / 2);
+    };
+
+    if (this.map.theme?.layout === 'harbor') {
+      // Gantry crane above the dry dock basin: tall steel frame, trolley and hook.
+      for (const x of [17, 42]) {
+        box('frame', x, 3.5, -34, 0.62, 7, 0.62, true);
+        box('frame', x, 3.5, -19, 0.62, 7, 0.62, true);
+      }
+      box('frame', 29.5, 7.1, -34, 26, 0.58, 0.62);
+      box('frame', 29.5, 7.1, -19, 26, 0.58, 0.62);
+      box('frame', 29.5, 7.1, -26.5, 0.62, 0.58, 15.6);
+      box('signal', 28, 6.58, -26.5, 3.8, 0.22, 2.6);
+      box('signal', 29.4, 4.55, -26.5, 0.14, 3.7, 0.14);
+      box('frame', 29.5, 0.35, -26.5, 6.8, 0.4, 5.4);
+
+      // Three vertical oil tanks make the south-eastern pier read as a fuel depot.
+      for (const [x, z] of [[20, 25], [27, 28], [39, 26]]) {
+        cylinder('water', x, 2.3, z, 2.1, 4.6, true);
+        cylinder('signal', x, 4.65, z, 1.95, 0.2);
+        box('frame', x, 3.3, z + 2.0, 3.2, 1.1, 0.16);
+      }
+
+      // A second compact cargo gantry marks the container district.
+      for (const x of [-47, -29]) box('frame', x, 3.2, -22, 0.48, 6.4, 0.48, true);
+      box('frame', -38, 6.5, -22, 18.5, 0.48, 0.48);
+      box('signal', -32, 6.15, -22, 1.8, 0.18, 1.8);
+      box('signal', -32, 4.35, -22, 0.1, 3.4, 0.1);
+    } else if (this.map.theme?.layout === 'tidal') {
+      // Lock Gate 7 control frame and gate leaves define the contested center.
+      for (const x of [-9, 9]) {
+        box('frame', x, 3.3, -8.5, 0.72, 6.6, 0.72, true);
+        box('frame', x, 3.3, 8.5, 0.72, 6.6, 0.72, true);
+      }
+      box('frame', 0, 6.7, -8.5, 18.6, 0.7, 0.68);
+      box('frame', 0, 6.7, 8.5, 18.6, 0.7, 0.68);
+      box('signal', 0, 7.35, 0, 3.6, 0.48, 2.8);
+      box('signal', 0, 5.45, 0, 0.18, 3.1, 0.18);
+
+      // Elevated pipe runs mark the two side lanes without creating extra collisions.
+      for (const z of [-25, 25]) {
+        for (const x of [-39, -13, 13, 39]) box('frame', x, 4.1, z, 0.4, 5.6, 0.4, true);
+        box('water', 0, 6.9, z, 82, 0.5, 0.5);
+        box('signal', 0, 6.2, z, 82, 0.14, 0.14);
+      }
+    }
+
+    for (const [key, geometries] of parts) {
+      if (!geometries.length) continue;
+      const merged = mergeGeometries(geometries, false);
+      geometries.forEach((geometry) => geometry.dispose());
+      const style = palette.get(key);
+      const mesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({
+        color: style.color,
+        emissive: style.emissive,
+        emissiveIntensity: 0.22,
+      }));
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
     }
   }
 
@@ -310,8 +446,23 @@ export class World {
       ctx.fillRect(blueOnLeft ? offX + map.halfW * s : offX, offY, map.halfW * s, map.halfD * 2 * s);
     }
 
+    if (map.theme?.districts) {
+      for (const district of map.theme.districts) {
+        const x = offX + (district.x - district.w / 2 + map.halfW) * s;
+        const y = offY + (district.z - district.d / 2 + map.halfD) * s;
+        ctx.strokeStyle = district.color;
+        ctx.globalAlpha = 0.8;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, district.w * s, district.d * s);
+        ctx.globalAlpha = 1;
+      }
+    }
+
     const colors = {
-      landmark: '#e3ad64',
+      landmark: '#f0c15f',
+      container: '#e59a45',
+      warehouse: '#b58a54',
+      dock: '#7dc1b7',
       pillar: '#a89b80',
       crate: '#a17c56',
       cover: '#718a8d',
@@ -325,6 +476,16 @@ export class World {
         Math.max(1.5, w.w * s),
         Math.max(1.5, w.d * s)
       );
+    }
+    for (const district of map.theme?.districts || []) {
+      const x = offX + (district.x - district.w / 2 + map.halfW) * s;
+      const y = offY + (district.z - district.d / 2 + map.halfD) * s;
+      ctx.fillStyle = district.color;
+      ctx.globalAlpha = 0.75;
+      ctx.font = 'bold 7px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(district.name, x + district.w * s / 2, y + district.d * s / 2, district.w * s - 3);
+      ctx.globalAlpha = 1;
     }
     return c;
   }

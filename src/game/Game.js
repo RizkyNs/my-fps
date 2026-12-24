@@ -3,7 +3,7 @@ import { CONFIG, BOT_NAMES } from '../core/config.js';
 import { storage } from '../core/storage.js';
 import { MAPS } from './mapData.js';
 import { Combatant } from './combatant.js';
-import { setRobotTeam } from './models.js';
+import { CHARACTER_VARIANTS, setRobotTeam } from './models.js';
 import { updateBotAI, resetBotState, alertBot } from '../ai/ai.js';
 
 // ============================================================================
@@ -48,7 +48,7 @@ export class Game {
     this.camera = camera;
     this.world = world;
     this.nav = nav;
-    this.asset = asset;
+    this.assets = Array.isArray(asset) ? asset : [asset];
     this.input = input;
     this.audio = audio;
     this.ui = ui;
@@ -107,6 +107,8 @@ export class Game {
         map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.42,
       });
     }
+    this.entities = [];
+    this.bots = [];
     this._createEntities();
     this.pickups = [];
     this._createPickups(this.activeMap);
@@ -117,9 +119,6 @@ export class Game {
   // Setup
   // -------------------------------------------------------------------------
   _createEntities() {
-    this.entities = [];
-    this.bots = [];
-
     this.player = new Combatant({ name: 'KAMU', isPlayer: true, ffaId: 0 });
     this.player.yawView = 0;
     this.player.pitchView = 0;
@@ -128,7 +127,8 @@ export class Game {
     // Bot dibuat sekali; peran (sekutu/musuh) diatur saat match dimulai.
     for (let i = 0; i < CONFIG.botCount; i++) {
       const bot = new Combatant({ name: BOT_NAMES[i] || `BOT-${i + 1}`, isPlayer: false, ffaId: i + 1 });
-      bot.attachRobot(this.asset, this.scene, 'red');
+      bot.characterVariant = CHARACTER_VARIANTS[i % CHARACTER_VARIANTS.length];
+      bot.attachRobot(this.assets[i % this.assets.length], this.scene, 'red');
       this.entities.push(bot);
       this.bots.push(bot);
       bot._prevX = 0;
@@ -150,14 +150,17 @@ export class Game {
         bot.ffaId = i + 1;
         bot.team = null;
         setRobotTeam(bot.robot, 'red');
+        bot.robot.factionAccent.material.color.setHex(0xff4fa3);
       } else if (i < CONFIG.teamAllies) {
         bot.ffaId = 0;
         bot.team = 'blue';
         setRobotTeam(bot.robot, 'blue');
+        bot.robot.factionAccent.material.color.setHex(0x5eead4);
       } else {
         bot.ffaId = 1;
         bot.team = 'red';
         setRobotTeam(bot.robot, 'red');
+        bot.robot.factionAccent.material.color.setHex(0xff4fa3);
       }
     });
     this.matchDuration = isTeam ? CONFIG.teamMatchDuration : CONFIG.matchDuration;
@@ -240,10 +243,14 @@ export class Game {
     this.viewmodel.setVisible(false);
     this.viewmodel.setOverdrive(false);
     this.ui.setState('menu');
+    this.bots.forEach((bot) => bot.setSpawnProtection(false));
+    document.body.classList.remove('spawn-protected');
     this.ui.setScreen('menu');
     this.ui.closeModal('howto');
     this.ui.hideCountdown();
-    this.ui.setSpawnProtect(null);
+    this.ui.setSpawnProtect(this.player.alive && this.player.spawnProtectUntil > nowSec()
+      ? this.player.spawnProtectUntil - nowSec()
+      : null);
     this.ui.hideDeath();
     this.ui.setFpsMeter(null);
     this.ui.updateBestStats(storage.loadStats());
@@ -252,15 +259,16 @@ export class Game {
   }
 
   _initShowcase() {
-    const spots = this.activeMap?.id === 'reactor-yard'
-      ? [[-18, 9], [18, 9], [-27, -8], [27, -8], [0, -14]]
-      : [[-12, 3], [12, 5], [-18, -2], [18, -4], [0, -14]];
+    const spots = this.activeMap?.id === 'tidal-works'
+      ? [[-19, 10], [19, 10], [-31, -8], [31, -8], [0, -13]]
+      : [[-17, 12], [17, 12], [-35, -3], [34, -5], [4, -21]];
     this.bots.forEach((bot, i) => {
       const s = spots[i % spots.length];
       bot.alive = true;
       bot.hp = CONFIG.maxHealth;
-      bot.team = null;
-      setRobotTeam(bot.robot, 'red');
+      if (this.matchMode !== 'team') bot.team = null;
+      setRobotTeam(bot.robot, bot.team === 'blue' ? 'blue' : 'red');
+      bot.setSpawnProtection(false);
       bot.pos.set(s[0], 0, s[1]);
       bot.yaw = Math.atan2(-s[0], -s[1]);
       bot.grounded = true;
@@ -283,7 +291,7 @@ export class Game {
 
   _updateMenuCamera() {
     const ang = this.elapsed * 0.12;
-    const radius = this.activeMap?.id === 'reactor-yard' ? 39 : 29;
+    const radius = this.activeMap?.id === 'tidal-works' ? 47 : 42;
     this.camera.position.set(Math.sin(ang) * radius, 9.4 + Math.sin(this.elapsed * 0.25) * 1.2, Math.cos(ang) * radius);
     this.camera.lookAt(0, 1.3, 0);
   }
@@ -360,19 +368,22 @@ export class Game {
       return;
     }
     this.activeMap = map;
+    this.camera.far = Math.max(180, Math.hypot(map.halfW, map.halfD) * 2.8);
+    this.camera.updateProjectionMatrix();
     this.world.setMap(map);
     this.nav.setWorld(this.world);
     this._createPickups(map);
     this.ui.initMinimap(this.world);
     this._clampShowcaseToMap();
     this.ui.setMapTag?.(map.name);
+    this.ui.drawMinimap(this.entities, this.pickups, this.player);
   }
 
   _clampShowcaseToMap() {
     if (!this.bots?.length || !this.activeMap) return;
-    const spots = this.activeMap.id === 'reactor-yard'
-      ? [[-18, 9], [18, 9], [-27, -8], [27, -8], [0, -14]]
-      : [[-12, 3], [12, 5], [-18, -2], [18, -4], [0, -14]];
+    const spots = this.activeMap.id === 'tidal-works'
+      ? [[-19, 10], [19, 10], [-31, -8], [31, -8], [0, -17]]
+      : [[-14, 5], [14, 7], [-35, -3], [34, -5], [4, -21]];
     this.bots.forEach((bot, i) => {
       const [x, z] = spots[i % spots.length];
       bot.pos.set(x, 0, z);
@@ -401,10 +412,13 @@ export class Game {
     this.countdownHideAt = now + 0.75;
     for (const e of this.entities) {
       e.spawnProtectUntil = now + CONFIG.spawnProtection;
+      if (!e.isPlayer) e.setSpawnProtection(true, CONFIG.spawnProtection, now);
     }
     this.ui.setState('playing');
     this.ui.showCountdown('MULAI!', true);
     this.ui.setSpawnProtect(CONFIG.spawnProtection);
+    document.body.classList.toggle('spawn-protected', this.player.spawnProtectUntil > now);
+    this.nextMinimapAt = 0;
     this.input.setEnabled(true);
     this.viewmodel.setVisible(true);
     this.audio.go();
@@ -417,8 +431,11 @@ export class Game {
     this.input.setEnabled(false);
     this.input.exitPointerLock();
     this.ui.setState('paused');
+    document.body.classList.remove('spawn-protected');
     this.ui.setScreen('pause');
-    this.ui.setSpawnProtect(null);
+    this.ui.setSpawnProtect(this.player.alive && this.player.spawnProtectUntil > nowSec()
+      ? this.player.spawnProtectUntil - nowSec()
+      : null);
     this.audio.ui();
   }
 
@@ -427,6 +444,8 @@ export class Game {
     this.state = 'playing';
     this.ui.setScreen(null);
     this.ui.setState('playing');
+    document.body.classList.toggle('spawn-protected', this.player.alive && this.player.spawnProtectUntil > nowSec());
+    if (this.player.alive) this.ui.setSpawnProtect(Math.max(0, this.player.spawnProtectUntil - nowSec()) || null);
     this.input.setEnabled(true);
     this.prevTime = performance.now();
     if (!this.input.isTouch) this.input.requestPointerLock();
@@ -545,6 +564,7 @@ export class Game {
       entity.robot.root.rotation.y = entity.yaw;
       entity.robot.root.visible = true;
       entity.robot.play('Idle', { force: true, fade: 0.1 });
+      entity.setSpawnProtection(entity.spawnProtectUntil > now, entity.spawnProtectUntil - now, now);
       entity.updateHealthBar();
       resetBotState(entity, now);
     }
@@ -594,7 +614,10 @@ export class Game {
 
   _updateMenu(dt) {
     this._updateMenuCamera();
-    for (const bot of this.bots) bot.robot.mixer.update(dt);
+    for (const bot of this.bots) {
+      bot.robot.mixer.update(dt);
+      bot.setSpawnProtection(false);
+    }
     for (const p of this.pickups) {
       p.angle += dt * 1.4;
       p.mesh.rotation.y = p.angle;
@@ -663,7 +686,7 @@ export class Game {
     if (this.state !== 'playing') return;
 
     // 3) bot FFA
-    const botCtx = {
+      const botCtx = {
       world: this.world,
       nav: this.nav,
       entities: this.entities,
@@ -687,6 +710,7 @@ export class Game {
       const moved = Math.hypot(bot.pos.x - bot._prevX, bot.pos.z - bot._prevZ);
       bot.robot.root.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       bot.robot.root.rotation.y = bot.yaw;
+      bot.setSpawnProtection(bot.alive && now < bot.spawnProtectUntil, bot.spawnProtectUntil - now, now);
       if (!bot.grounded && bot.pos.y > 0.08) {
         bot.robot.play('Jump', { loop: true, fade: 0.08 });
       } else if (moved > 0.004) {
@@ -860,6 +884,8 @@ export class Game {
     // --- HUD realtime ---
     const sp = player.spawnProtectUntil - now;
     this.ui.setSpawnProtect(sp > 0 ? sp : null);
+    const protectionActive = player.alive && sp > 0;
+    document.body.classList.toggle('spawn-protected', protectionActive);
     this.ui.setDashCooldown(Math.max(0, player.dashReadyAt - now));
     const odRemain = Math.max(0, player.overdriveUntil - now);
     this.ui.setBuffs(odRemain > 0 ? odRemain : null, player.shield);
@@ -1047,6 +1073,7 @@ export class Game {
       this.ui.setCombo(0, 0);
       this.ui.setBuffs(null, 0);
       this.ui.setSpawnProtect(null);
+      document.body.classList.remove('spawn-protected');
       this.ui.setDashCooldown(0);
       this.viewmodel.setOverdrive(false);
       this._overdriveOn = false;
@@ -1058,6 +1085,7 @@ export class Game {
       victim.respawnAt = now + CONFIG.respawnTime;
       this._setFov(72);
     } else {
+      victim.setSpawnProtection(false);
       victim.robot.play('Death', { loop: false, clamp: true, fade: 0.1, force: true });
       if (victim.hpSprite) victim.hpSprite.visible = false;
       victim.respawnAt = now + CONFIG.botRespawnTime;
@@ -1195,7 +1223,10 @@ export class Game {
     this.input.exitPointerLock();
     this.input.firing = false;
     this.viewmodel.setVisible(false);
-    this.ui.setSpawnProtect(null);
+    this.ui.setSpawnProtect(this.player.alive && this.player.spawnProtectUntil > nowSec()
+      ? this.player.spawnProtectUntil - nowSec()
+      : null);
+    document.body.classList.remove('spawn-protected');
     this.ui.hideCountdown();
     this.ui.hideDeath();
     this.ui.setFpsMeter(null);

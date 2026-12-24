@@ -12,7 +12,7 @@ src/main.js  ── bootstrap ────────────────�
    │  - WebGLRenderer (antialias hanya untuk kualitas "high")
    │  - Scene, Camera (fov 72), World, NavGrid, Effects, Viewmodel
    │  - UI, Input, LayoutEditor, AudioManager, storage settings
-   │  - loadRobotAsset('/models/robot.glb')
+   │  - loadRobotAsset() untuk karakter Astronaut / Pirate / Hero CC0
    │  - applyLayout(getLayout()) + resize/orientation/visibility listener
    │  - new Game(...) → start() → toMenu()
    ▼
@@ -45,10 +45,11 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 | File | Isi |
 | --- | --- |
 | `Game.js` | State machine (`menu`, `countdown`, `playing`, `paused`, `ended`), loop rAF, timer Skor Attack, map aktif sesuai mode, skor/combo/rank, power-up, dash/FOV kick, regen, respawn, hitscan, hasil, kualitas adaptif, FPS meter. |
-| `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, model GLB + health bar sprite (tampil saat terluka). |
-| `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, material clone per tim, mixer + `play()`), palet bot magenta/violet. |
-| `mapData.js` | Data murni dua layout: `scrapyard-circuit` FFA (72×56) dan `reactor-yard` TIM (88×60), masing-masing dengan bounds, tema, collider, pickup dan spawn. |
-| `world.js` | Lampu netral, lantai bertema, tembok ter-merge per jenis, collider AABB, `setMap`, `isBlocked`, `raycastWalls`, minimap base/transform per map. |
+| `combatant.js` | Data petarung: `ffaId`, posisi kaki, HP, shield/overdrive/dash timer, statistik kill/death, bubble + cincin spawn protection, model GLB + health bar sprite. |
+| `models.js` | `loadRobotAsset` (GLTFLoader + normalisasi tinggi + bounding sphere ×1,6), `createRobotInstance` (SkeletonUtils.clone, mixer + `play()`), variasi Astronaut/Pirate/Hero dan aksen faksi. |
+| `mapData.js` | Data murni dua layout: `breakwater-port` FFA (104×80) dan `tidal-works` TIM (108×76), masing-masing dengan distrik tematik, bounds, collider, pickup dan spawn. |
+| `models.js` | Memuat 3 variasi humanoid GLB CC0 dengan rig bersama; alias animasi idle/run/jump/death dan aksen faksi yang menjaga palet karakter. |
+| `world.js` | Lampu netral, lantai dan distrik bertema, obstacle ter-merge per jenis, crane/tangki/lock gate/pipa dekoratif beserta collider support solid, `setMap`, `isBlocked`, `raycastWalls`, minimap base per map. |
 | `effects.js` | Pool 24 tracer (`Line`) & 22 impact (`Mesh`), tanpa alokasi per tembakan. |
 | `viewmodel.js` | Senjata prosedural di kamera: `fire()`, `setOverdrive()`, `update(dt, {lookDX,lookDY,moving,grounded})` untuk recoil/flash/sway/bob. |
 
@@ -113,4 +114,4 @@ src/game/Game.js ── state machine + loop + simulasi ────────
 - `npm run dev` / `npm run build` (Vite 7) / `npm run preview`.
 - `vercel.json`: `buildCommand: npm run build`, `outputDirectory: dist`.
 - Dependensi runtime: `three`, `@fontsource/rajdhani`, `@fontsource/press-start-2p`; dev: `vite`.
-- Aset publik: `public/models/robot.glb` (≈ 436 KB hasil prune), `public/favicon.svg`.
+- Aset publik: `public/models/{astronaut,pirate,hero}.glb` (Vuena CC0) dan `CC0-LICENSE.txt`, `public/favicon.svg`.

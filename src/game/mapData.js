@@ -1,8 +1,6 @@
 // ============================================================================
-// Dua layout Skor Attack. Bentuk modular, semua geometri di bidang lantai.
-// Ide flow: FFA = loop kompak dan beberapa sudut flank; TIM = tiga jalur silang.
-// Inspirasi prinsip (bukan salinan): Dust2 / arena FPS — orientasi, loops,
-// pemutus garis pandang, dan posisi berisiko dengan pickup sebagai daya tarik.
+// Single-floor coastal industrial locations with distinct districts and loops.
+// Collision/pathfinding intentionally use the same simple AABB ground plane.
 // ============================================================================
 
 const W = (x, z, w, d, h = 2.4, kind = 'cover') => ({ x, z, w, d, h, kind });
@@ -17,130 +15,154 @@ function boundary(halfW, halfD) {
   ];
 }
 
-/**
- * SCRAPYARD CIRCUIT — FFA.
- * Loop kompak: yard terbuka di tengah, workshop rapat di utara,
- * depot bertumpuk visual di selatan, jalur samping dan cross-cut.
- */
+/** Breakwater Port — open FFA harbor, container blocks, warehouses & dry dock. */
 export const FFA_MAP = {
-  id: 'scrapyard-circuit',
-  name: 'SCRAPYARD CIRCUIT',
-  subtitle: 'FFA · LOOP KOMPAK · 6 PETARUNG',
-  playerSpawn: { x: 0, z: 23 },
-  halfW: 36,
-  halfD: 28,
-  bounds: bounds(36, 28),
-  theme: { floor: ['#302b2a', '#211e20', '#151518'], accent: '#d99a57', secondary: '#778b8c' },
+  id: 'breakwater-port',
+  name: 'BREAKWATER PORT',
+  subtitle: 'FFA · HARBOR DISTRICTS · 6 FIGHTERS',
+  playerSpawn: { x: 0, z: 35 },
+  halfW: 52,
+  halfD: 40,
+  bounds: bounds(52, 40),
+  theme: {
+    floor: ['#343330', '#252729', '#171a1d'], accent: '#d49a50', secondary: '#6e9ba0',
+    layout: 'harbor',
+    districts: [
+      { x: -31, z: -23, w: 27, d: 21, name: 'CONTAINER YARD', color: '#bf8748' },
+      { x: 27, z: -25, w: 34, d: 19, name: 'DRY DOCK 04', color: '#6e9da0' },
+      { x: -29, z: 23, w: 30, d: 22, name: 'WAREHOUSE ROW', color: '#9a7251' },
+      { x: 27, z: 24, w: 32, d: 21, name: 'FUEL PIER', color: '#b7904f' },
+    ],
+  },
   walls: [
-    ...boundary(36, 28),
-    // Tengah: tower / kontainer pemutus LOS; 4 akses diagonal.
-    W(0, 0, 4.6, 4.6, 3.1, 'landmark'),
-    W(-7.4, -6.2, 7.4, 1.8, 2.2), W(7.4, 6.2, 7.4, 1.8, 2.2),
-    W(7.4, -6.2, 1.8, 7.4, 2.2), W(-7.4, 6.2, 1.8, 7.4, 2.2),
-    // Utara: workshop rapat, dua pintu masuk dan cover ber-offset.
-    W(-18, -17, 22, 1.8, 3.0, 'crate'), W(18, -17, 22, 1.8, 3.0, 'crate'),
-    W(-28, -11.5, 1.8, 11, 3.0, 'crate'), W(28, -11.5, 1.8, 11, 3.0, 'crate'),
-    W(-18, -7, 8, 1.5, 2.2), W(18, -7, 8, 1.5, 2.2),
-    W(-11, -12, 1.5, 5, 2.1), W(12, -12, 1.5, 5, 2.1),
-    // Selatan: depot zig-zag membentuk loop pendek untuk close-range.
-    W(-20, 17, 18, 1.8, 3.0, 'crate'), W(20, 17, 18, 1.8, 3.0, 'crate'),
-    W(-29, 11, 1.8, 12, 3.0, 'crate'), W(29, 11, 1.8, 12, 3.0, 'crate'),
-    W(-17, 8, 8, 1.5, 2.1), W(17, 8, 8, 1.5, 2.1),
-    W(-11, 13, 1.5, 5, 2.1), W(12, 13, 1.5, 5, 2.1),
-    // Side loops + focal-point cover; jalur luar selalu tersambung.
-    W(-31, 0, 1.5, 8, 2.0), W(31, 0, 1.5, 8, 2.0),
-    W(-24, -1, 5, 1.5, 2.0), W(24, 1, 5, 1.5, 2.0),
-    W(-16, 3, 2.2, 4.5, 2.0), W(16, -3, 2.2, 4.5, 2.0),
-    // Hub cover: dua peti, menyisakan sightline pendek tapi bukan cross-map.
-    W(-3, 12, 3.2, 2.4, 1.7, 'crate'), W(3, -12, 3.2, 2.4, 1.7, 'crate'),
+    ...boundary(52, 40),
+    // Container yard: grouped stacks, with broad gaps for three routes through.
+    W(-43, -30, 13, 3.2, 3.2, 'container'), W(-43, -25.8, 13, 3.2, 3.2, 'container'),
+    W(-27, -31, 3.2, 11, 3.2, 'container'), W(-23, -31, 3.2, 11, 3.2, 'container'),
+    W(-43, -13, 13, 3.2, 3.2, 'container'), W(-27, -13, 3.2, 9, 3.2, 'container'),
+    W(-36, -21.5, 8, 2.2, 2.0, 'cover'), W(-18, -23, 7, 2.2, 1.8, 'crate'),
+    // Warehouse row: long sheds with open loading doors and corner approaches.
+    W(-43, 14, 16, 2.2, 4.2, 'warehouse'), W(-43, 34, 16, 2.2, 4.2, 'warehouse'),
+    W(-34, 24, 2.2, 9, 4.2, 'warehouse'), W(-52, 24, 2.2, 7, 4.2, 'warehouse'),
+    W(-22, 17, 8, 2.2, 2.4, 'crate'), W(-21, 31, 7, 2.2, 2.4, 'crate'),
+    // Dry dock basin: broad open center framed by dock walls and crane supports.
+    W(25, -35, 27, 2.2, 3.0, 'dock'), W(42, -25, 2.2, 18, 3.0, 'dock'),
+    W(18, -17, 2.2, 10, 3.0, 'dock'), W(29, -17, 15, 2.2, 3.0, 'dock'),
+    W(21, -27, 7, 2.0, 2.0, 'cover'), W(34, -18, 2.0, 7, 2.0, 'cover'),
+    W(14, -34, 2.0, 7, 2.0, 'cover'),
+    // Ship assembly and crane machinery: low blockers, not a wall maze.
+    W(2, -30, 5, 5, 3.0, 'landmark'), W(8, -34, 3, 3, 2.4, 'crate'),
+    W(5, -24, 3, 3, 2.4, 'crate'), W(11, -28, 2, 6, 2.2, 'cover'),
+    // Fuel pier: two compact service compounds with generous entrances.
+    W(22, 15, 17, 2.2, 3.8, 'warehouse'), W(43, 15, 13, 2.2, 3.8, 'warehouse'),
+    W(14, 24, 2.2, 9, 3.8, 'warehouse'), W(34, 23, 2.2, 7, 3.2, 'dock'),
+    W(22, 33, 17, 2.2, 3.8, 'warehouse'), W(45, 32, 9, 2.2, 3.0, 'crate'),
+    W(20, 20, 6, 2, 2.0, 'crate'), W(44, 24, 4, 2, 2.0, 'cover'),
+    // Harbor center: bollards, gantry supports and scattered low cargo.
+    W(-8, -5, 2.2, 8, 2.5, 'cover'), W(8, 5, 2.2, 8, 2.5, 'cover'),
+    W(-4, 8, 5, 2.0, 2.1, 'crate'), W(5, -10, 6, 2.0, 2.1, 'crate'),
+    W(0, 19, 8, 2.0, 2.0, 'cover'), W(1, -3, 3, 3, 3.4, 'landmark'),
+    // Outer service roads stay connected and give FFA flank / escape routes.
+    W(-47, -1, 2.0, 8, 2.0, 'cover'), W(48, -5, 2.0, 10, 2.0, 'cover'),
+    W(-17, 4, 8, 2.0, 2.0, 'crate'), W(18, 6, 8, 2.0, 2.0, 'crate'),
+    W(-4, 31, 2.0, 7, 2.0, 'cover'), W(7, 32, 6, 2.0, 2.0, 'crate'),
+    W(-10, -38, 7, 1.8, 1.7, 'cover'), W(-2, -37, 2, 4, 1.7, 'cover'),
   ],
   pickups: [
-    { x: 0, z: -10, type: 'overdrive' },
-    { x: -25, z: 4, type: 'medkit' }, { x: 25, z: -4, type: 'medkit' },
-    { x: -4, z: -13, type: 'shield' }, { x: 4, z: 13, type: 'shield' },
-    { x: -21, z: -10, type: 'overdrive' }, { x: 21, z: 10, type: 'overdrive' },
-    { x: -21, z: 10, type: 'shield' }, { x: 21, z: -10, type: 'medkit' },
+    { x: -33, z: -17, type: 'overdrive' }, { x: -24, z: -8, type: 'medkit' },
+    { x: 28, z: -29, type: 'shield' }, { x: 0, z: -18, type: 'medkit' },
+    { x: -37, z: 24, type: 'shield' }, { x: -15, z: 23, type: 'overdrive' },
+    { x: 28, z: 24, type: 'medkit' }, { x: 44, z: 3, type: 'overdrive' },
+    { x: -19, z: 12, type: 'shield' }, { x: 3, z: 35, type: 'medkit' },
   ],
-  // Spawns berada di kantong berbeda; pemilih spawn tetap memperhitungkan jarak.
   spawns: [
-    { x: -31, z: -22 }, { x: 0, z: -23 }, { x: 31, z: -22 },
-    { x: -34, z: 0 }, { x: 34, z: 0 },
-    { x: -31, z: 22 }, { x: 0, z: 23 }, { x: 31, z: 22 },
-    { x: -23, z: -21 }, { x: 23, z: -21 }, { x: -23, z: 21 }, { x: 23, z: 21 },
+    { x: -47, z: -35 }, { x: -7, z: -35 }, { x: 46, z: -35 },
+    { x: -47, z: 8 }, { x: 47, z: 8 },
+    { x: -47, z: 25 }, { x: 6, z: 36 }, { x: 47, z: 25 },
+    { x: -16, z: -6 }, { x: 15, z: -9 }, { x: -14, z: 10 }, { x: 13, z: 11 },
   ],
   teamSpawns: { blue: [], red: [] },
 };
 
-/**
- * REACTOR YARD — TIM 3v3.
- * Tiga lane timur-barat yang dibungkus jalur rotasi utara/selatan;
- * cross-links memungkinkan rotasi tanpa satu lorong wajib.
- */
+/** Tidal Works — mirrored 3-lane team facility with a lock-gate conflict hub. */
 export const TEAM_MAP = {
-  id: 'reactor-yard',
-  name: 'REACTOR YARD',
-  subtitle: 'TIM 3v3 · TIGA LANE · ROTASI SILANG',
-  playerSpawn: { x: -39, z: 0 },
-  halfW: 44,
-  halfD: 30,
-  bounds: bounds(44, 30),
-  theme: { floor: ['#292b2b', '#1d2022', '#121518'], accent: '#5eaaa2', secondary: '#9c8159' },
+  id: 'tidal-works',
+  name: 'TIDAL WORKS',
+  subtitle: 'TEAM 3v3 · THREE LANES · LOCK-GATE HUB',
+  playerSpawn: { x: -47, z: 0 },
+  halfW: 54,
+  halfD: 38,
+  bounds: bounds(54, 38),
+  theme: {
+    floor: ['#2e3432', '#202728', '#141b1e'], accent: '#57aaa4', secondary: '#b58a54',
+    layout: 'tidal',
+    districts: [
+      { x: 0, z: -25, w: 86, d: 20, name: 'NORTH CAUSEWAY', color: '#b58a54' },
+      { x: 0, z: 0, w: 28, d: 23, name: 'LOCK GATE 7', color: '#63b5ac' },
+      { x: 0, z: 25, w: 86, d: 20, name: 'SOUTH PIPELINE', color: '#668d91' },
+    ],
+  },
   walls: [
-    ...boundary(44, 30),
-    // Arena tengah: reaktor berbentuk oktagon dari cover pendek (4 sisi terbuka).
-    W(-3.5, -4.6, 1.8, 1.8, 2.6, 'landmark'), W(3.5, -4.6, 1.8, 1.8, 2.6, 'landmark'),
-    W(-3.5, 4.6, 1.8, 1.8, 2.6, 'landmark'), W(3.5, 4.6, 1.8, 1.8, 2.6, 'landmark'),
-    W(-4.6, -3.5, 1.8, 1.8, 2.6, 'landmark'), W(-4.6, 3.5, 1.8, 1.8, 2.6, 'landmark'),
-    W(4.6, -3.5, 1.8, 1.8, 2.6, 'landmark'), W(4.6, 3.5, 1.8, 1.8, 2.6, 'landmark'),
-    W(-9, -9, 5, 1.5, 2.0), W(9, 9, 5, 1.5, 2.0),
-    W(-9, 9, 1.5, 5, 2.0), W(9, -9, 1.5, 5, 2.0),
-    // Lane tengah: staggered cover, tembus pandang pendek, tidak ada LOS spawn-to-spawn.
-    W(-20, 0, 6, 1.8, 2.2), W(20, 0, 6, 1.8, 2.2),
-    W(-31, -5, 2, 8, 2.6, 'crate'), W(31, 5, 2, 8, 2.6, 'crate'),
-    // Lane utara: dua power-position simetris + cover pembatas.
-    W(-25, -19, 13, 1.8, 3.2, 'crate'), W(25, -19, 13, 1.8, 3.2, 'crate'),
-    W(-17, -24, 1.8, 7, 2.4), W(17, -14, 1.8, 7, 2.4),
-    W(-34, -13, 6, 1.5, 2.0), W(34, -25, 6, 1.5, 2.0),
-    // Lane selatan: lebih rapat untuk close push / flank.
-    W(-25, 19, 13, 1.8, 3.2, 'crate'), W(25, 19, 13, 1.8, 3.2, 'crate'),
-    W(-17, 14, 1.8, 7, 2.4), W(17, 24, 1.8, 7, 2.4),
-    W(-34, 25, 6, 1.5, 2.0), W(34, 13, 6, 1.5, 2.0),
-    // Cross-links / hub entry cover: membatasi crossfire sambil tetap punya rotasi.
-    W(-12, -17, 1.5, 7, 2.1), W(12, -17, 1.5, 7, 2.1),
-    W(-12, 17, 1.5, 7, 2.1), W(12, 17, 1.5, 7, 2.1),
-    W(-36, 0, 1.6, 9, 2.4), W(36, 0, 1.6, 9, 2.4),
+    ...boundary(54, 38),
+    // Lock gate hub: four paired piers frame entrances from all three lanes.
+    W(-5, -7, 3.4, 4, 4.2, 'landmark'), W(5, -7, 3.4, 4, 4.2, 'landmark'),
+    W(-5, 7, 3.4, 4, 4.2, 'landmark'), W(5, 7, 3.4, 4, 4.2, 'landmark'),
+    W(-11, -1, 3, 8, 2.5, 'dock'), W(11, 1, 3, 8, 2.5, 'dock'),
+    W(-16, -13, 7, 2, 2.3, 'crate'), W(16, 13, 7, 2, 2.3, 'crate'),
+    // North causeway: staggered freight blocks; three passages and outer loop.
+    W(-36, -29, 18, 3, 3.3, 'container'), W(-13, -29, 9, 3, 3.3, 'container'),
+    W(14, -29, 15, 3, 3.3, 'container'), W(38, -29, 17, 3, 3.3, 'container'),
+    W(-43, -23, 3, 9, 3.0, 'container'), W(-27, -21, 3, 8, 3.0, 'container'),
+    W(28, -22, 3, 9, 3.0, 'container'), W(45, -22, 3, 9, 3.0, 'container'),
+    W(-36, -15, 15, 2, 2.4, 'crate'), W(37, -15, 15, 2, 2.4, 'crate'),
+    W(-19, -19, 7, 2, 2.0, 'cover'), W(20, -18, 7, 2, 2.0, 'cover'),
+    // Middle connection from spawn pockets to the lock gate; breaks sightlines.
+    W(-39, -8, 3, 9, 2.7, 'dock'), W(39, 8, 3, 9, 2.7, 'dock'),
+    W(-31, 0, 12, 2, 2.3, 'crate'), W(31, 0, 12, 2, 2.3, 'crate'),
+    W(-21, 8, 7, 2, 2.0, 'cover'), W(21, -8, 7, 2, 2.0, 'cover'),
+    // South pipeline lane: service sheds and pipe supports as distinct shapes.
+    W(-37, 29, 18, 3, 3.4, 'warehouse'), W(-13, 29, 10, 3, 3.4, 'warehouse'),
+    W(14, 29, 15, 3, 3.4, 'warehouse'), W(38, 29, 17, 3, 3.4, 'warehouse'),
+    W(-45, 22, 3, 9, 3.1, 'warehouse'), W(-28, 21, 3, 8, 3.1, 'dock'),
+    W(27, 22, 3, 9, 3.1, 'dock'), W(45, 22, 3, 9, 3.1, 'warehouse'),
+    W(-37, 15, 15, 2, 2.5, 'crate'), W(36, 15, 15, 2, 2.5, 'crate'),
+    W(-19, 19, 7, 2, 2.0, 'cover'), W(20, 18, 7, 2, 2.0, 'cover'),
+    // Edge catwalk piers and pump housings form safe flank links, not dead ends.
+    W(-51, -4, 2, 7, 2.2, 'cover'), W(51, 4, 2, 7, 2.2, 'cover'),
+    W(-8, -34, 6, 2, 2.1, 'crate'), W(8, 34, 6, 2, 2.1, 'crate'),
+    W(0, -19, 4, 4, 3.2, 'landmark'), W(0, 19, 4, 4, 3.2, 'landmark'),
   ],
   pickups: [
-    { x: 0, z: -13, type: 'overdrive' },
-    { x: 0, z: 13, type: 'shield' },
-    { x: -25, z: -4, type: 'medkit' }, { x: 25, z: 4, type: 'medkit' },
-    { x: 0, z: 23, type: 'medkit' },
-    { x: -32, z: -24, type: 'overdrive' }, { x: 32, z: 24, type: 'overdrive' },
-    { x: -29, z: 23, type: 'shield' }, { x: 29, z: -23, type: 'shield' },
-    { x: 29, z: 23, type: 'overdrive' },
+    { x: 0, z: 0, type: 'overdrive' }, { x: -19, z: -5, type: 'medkit' },
+    { x: 19, z: 5, type: 'medkit' }, { x: 0, z: -13, type: 'shield' },
+    { x: 14, z: 18, type: 'shield' }, { x: -38, z: -34, type: 'overdrive' },
+    { x: 38, z: 34, type: 'overdrive' }, { x: -38, z: 34, type: 'medkit' },
+    { x: 38, z: -34, type: 'shield' }, { x: 0, z: 33, type: 'medkit' },
   ],
   spawns: [],
   teamSpawns: {
     blue: [
-      { x: -39, z: -22 }, { x: -39, z: 0 }, { x: -39, z: 22 },
-      { x: -34, z: -22 }, { x: -34, z: 0 }, { x: -34, z: 22 },
+      { x: -48, z: -31 }, { x: -48, z: -1 }, { x: -48, z: 31 },
+      { x: -43, z: -34 }, { x: -43, z: 1 }, { x: -43, z: 34 },
     ],
     red: [
-      { x: 39, z: -22 }, { x: 39, z: 0 }, { x: 39, z: 22 },
-      { x: 34, z: -22 }, { x: 34, z: 0 }, { x: 34, z: 22 },
+      { x: 48, z: -31 }, { x: 48, z: 1 }, { x: 48, z: 31 },
+      { x: 43, z: -34 }, { x: 43, z: -1 }, { x: 43, z: 34 },
     ],
   },
 };
 
 export const MAPS = { ffa: FFA_MAP, team: TEAM_MAP };
-// Backward-compatible default; active World/Game receives the chosen map explicitly.
 export const MAP = FFA_MAP;
 
 const WALL_STYLE = {
   boundary: { color: 0x292a2e, top: 0x687477 },
-  landmark: { color: 0x55504a, top: 0xe3ad64 },
-  crate: { color: 0x48413a, top: 0xb58a5f },
-  cover: { color: 0x353b40, top: 0x718a8d },
+  landmark: { color: 0x5e5749, top: 0xf0c15f },
+  container: { color: 0x49545a, top: 0xe59a45 },
+  warehouse: { color: 0x4b4943, top: 0xb58a54 },
+  dock: { color: 0x435655, top: 0x7dc1b7 },
+  crate: { color: 0x514538, top: 0xc59a62 },
+  cover: { color: 0x383f42, top: 0x819a98 },
 };
 
 export function wallColor(kind) { return (WALL_STYLE[kind] || WALL_STYLE.cover).color; }

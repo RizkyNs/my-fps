@@ -65,7 +65,63 @@ export class Combatant {
     this.team = team;
     this.robot = createRobotInstance(asset, team);
     scene.add(this.robot.root);
+    this._createSpawnShield();
     this._createHealthBar();
+  }
+
+  _createSpawnShield() {
+    const shellGeometry = new THREE.SphereGeometry(1, 14, 10);
+    const shell = new THREE.Mesh(
+      shellGeometry,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd54a,
+        transparent: true,
+        opacity: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    shell.scale.set(0.76, 1.48, 0.76);
+    shell.position.y = 1.35;
+    shell.visible = false;
+    shell.renderOrder = 2;
+    this.robot.root.add(shell);
+
+    const beltGeometry = new THREE.TorusGeometry(0.72, 0.035, 5, 28);
+    const belt = new THREE.Mesh(
+      beltGeometry,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd54a,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    belt.scale.set(0.88, 0.88, 0.88);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 1.32;
+    belt.visible = false;
+    belt.renderOrder = 3;
+    this.robot.root.add(belt);
+
+    this.spawnShield = { shell, belt, materials: [shell.material, belt.material], geometries: [shellGeometry, beltGeometry] };
+  }
+
+  setSpawnProtection(active, remaining = 0, now = 0) {
+    if (!this.spawnShield) return;
+    const { shell, belt, materials } = this.spawnShield;
+    shell.visible = active && this.alive;
+    belt.visible = active && this.alive;
+    if (!active) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin(now * 8);
+    const fade = Math.min(1, remaining / 0.55);
+    materials[0].opacity = (0.065 + pulse * 0.035) * fade;
+    materials[1].opacity = (0.65 + pulse * 0.3) * fade;
+    const scale = 1 + pulse * 0.018;
+    shell.scale.set(0.76 * scale, 1.48 * scale, 0.76 * scale);
   }
 
   _createHealthBar() {
@@ -135,5 +191,6 @@ export class Combatant {
     this.dashUntil = 0;
     this.dashReadyAt = 0;
     this.lastShot = 0;
+    this.setSpawnProtection(false);
   }
 }

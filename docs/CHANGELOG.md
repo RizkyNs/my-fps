@@ -2,17 +2,28 @@
 
 Semua perubahan penting pada proyek MY FPS dicatat di file ini.
 
-## Belum dirilis — Kontrol sentuh, pause/settings, dan map per mode
+## Belum dirilis — Port maps, karakter baru, dan spawn protection
+
+### Spawn protection & karakter
+- Spawn protection pemain memiliki halo HUD emas dan countdown; bot memiliki bubble emas transparan serta cincin pinggang yang pulse/fade tanpa menutup warna kostum atau aksen faksi.
+- Tiga model humanoid GLB CC0 (Astronaut, Pirate, Hero) menggantikan robot default, memakai rig 22-bone yang sama dan alias animasi idle/run/jump/death.
+- Aksen kecil teal/magenta menandai sekutu/musuh sementara palet karakter asli dipertahankan.
+- Sumber aset dan lisensi CC0 1.0 disertakan di `public/models/`.
+
+### Map pelabuhan
+- FFA menjadi **Breakwater Port** (104×80): Container Yard, Warehouse Row, Dry Dock 04, Fuel Pier, jalan servis dan rotasi terbuka.
+- TIM menjadi **Tidal Works** (108×76): tiga lane, North Causeway, Lock Gate 7, South Pipeline, spawn berseberangan dan cross-links.
+- Tema district ditampilkan di lantai/minimap; collision, NavGrid, spawn dan pickup mengikuti layout. Geometri gameplay tetap satu lantai.
+
+### Pemeriksaan
+- Tiga GLB diverifikasi: 1 mesh, 1 skin, 22 tulang, 10 klip bernama konsisten; build, sintaks JS, clearance titik, dan A* pairwise lulus.
+- Smoke test Chrome headless 915×412 untuk menu, pemilih TIM, HUD, minimap, countdown dan match aktif lulus tanpa error console; traversal visual penuh serta FPS/termal Samsung A14 tetap harus diuji manual.
+
+## Riwayat kontrol & flow UI (dibawa ke build aktif)
 
 ### Input & Flow UI
 - Sentuhan pada separuh kiri layar khusus gerak dengan joystick mengambang; separuh kanan untuk aim. Drag tombol FIRE juga mengarahkan bidikan sambil menembak, dan multi-touch tetap mendukung jari kedua untuk aim.
 - Pause → PENGATURAN mengganti panel pause, bukan resume; SELESAI/tutup kembali ke Pause. Layout Editor kembali ke Settings, lalu Pause.
-
-### Map
-- FFA otomatis memakai **Scrapyard Circuit** (loop kompak, workshop/depot, yard tengah dan rotasi/flank luar).
-- TIM otomatis memakai **Reactor Yard** (tiga lane, cross-links, reaktor sebagai area konflik dan spawn sisi berlawanan).
-- World, collision, NavGrid, pickup, preview menu dan minimap mengikuti map aktif. Tidak ada selector map terpisah.
-- Navigasi tetap satu lantai agar aman dengan sistem collision/pathfinding saat ini; map ditujukan untuk keterbacaan dan performa HP landscape.
 
 ### Dokumentasi
 - `README.md`, `docs/GAME_DESIGN.md`, `docs/ARCHITECTURE.md`, dan `docs/TESTING.md` diperbarui untuk kontrol dan map baru.
@@ -38,7 +49,7 @@ Umpan balik: map FFA terasa sempit dan bentuknya kurang cocok, warna map terlalu
 - `Game.js`: `_assignTeams`, `_spawnEntityTeam`, `teamKills`, hasil akhir TIM; `ui.js`: `setMode`, `setTeamScore`, `setModeTag`, hasil per mode.
 - `navigation.js` otomatis menyesuaikan ukuran map (44 × 32 sel).
 
-## [3.0.0] — 2026-12-24 — MY FPS ARCADE: Skor Attack
+## [3.0.0] — 2026-12-24 — MY FPS ARCADE: Skor Attack (riwayat aset sebelum karakter Vuena)
 
 Pivot desain ke **Krunker-like retro arcade**: satu loop skor 90 detik yang cepat, power-up, dash, layout tombol yang bisa diedit & dibagikan, plus perbaikan lag/delay di HP.
 
@@ -66,7 +77,7 @@ Pivot desain ke **Krunker-like retro arcade**: satu loop skor 90 detik yang cepa
 ### Arena, Model & Tampilan Retro Arcade
 - Map baru **68×48** neon: lantai grid ungu/biru + cincin magenta, pilar tengah, cover simetris, 10 titik spawn FFA, 8 titik power-up.
 - Tema **retro neon arcade**: font pixel **Press Start 2P** untuk judul/skor/rank, HUD baru (skor + timer, combo pill, chip buff), menu baru dengan rekor, layar hasil dengan badge rank besar + statistik.
-- Bot GLB tetap RobotExpressive (dipruning: 1 skin, 59 node, 436 KB) dengan palet musuh **magenta/violet** + emissive; health bar pink hanya saat terluka.
+- Riwayat model sebelum revisi aktif memakai karakter GLB lama; karakter aktif sekarang Astronaut, Pirate, dan Hero dari Vuena (lihat catatan belum dirilis di atas).
 - Viewmodel senjata dengan aksen cyan yang berubah emas saat Overdrive.
 - Audio: SFX baru `dash`, `overdrive`, `shieldUp`, `combo`, `newBest`.
 
@@ -88,7 +99,7 @@ Pivot desain ke **Krunker-like retro arcade**: satu loop skor 90 detik yang cepa
 - **Sensitivitas sentuh dinaikkan** dari 0,0042 → 0,0058 rad/px CSS (dipindah ke `CONFIG.controls.touchLook`), tetap bisa diatur lewat slider Sensitivitas Aim.
 - Teks Cara Bermain & dokumentasi diperbarui.
 
-## [2.0.0] — 2026-12-23 — Rombak Total (Vite + Modular + Flow Baru)
+## [2.0.0] — 2026-12-23 — Rombak Total (Vite + Modular + Flow Baru; riwayat aset sebelum karakter Vuena)
 
 Rombak menyeluruh: arsitektur, alur permainan, UI, AI, map, model 3D, kontrol HP, dan performa.
 
@@ -125,7 +136,7 @@ Rombak menyeluruh: arsitektur, alur permainan, UI, AI, map, model 3D, kontrol HP
 - Sensitivitas aim dapat diatur; kontrol sentuh hanya tampil saat state `playing`.
 
 ### Model 3D & Viewmodel
-- Bot memakai **model GLB** `public/models/robot.glb` (RobotExpressive, CC0): skinned mesh, pewarnaan material per tim (biru/merah), 4 animasi (Idle, Running, Jump, Death), clone skeleton via `SkeletonUtils`.
+- Riwayat implementasi awal memakai karakter robot GLB CC0; aset itu bukan model yang dipakai gameplay aktif.
 - Health bar bot: sprite canvas yang hanya muncul saat bot terluka, diposisikan tepat di atas kepala.
 - Viewmodel senjata first-person baru (prosedural) dengan muzzle flash, recoil, sway, bob, dan animasi reload.
 

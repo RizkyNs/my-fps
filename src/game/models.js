@@ -4,10 +4,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { CONFIG } from '../core/config.js';
 
 // ============================================================================
-// Model GLB bot (Quaternius "RobotExpressive", CC0, via three.js examples).
+// Variasi karakter humanoid low-poly CC0; satu rig 22-bone dan animasi kompatibel.
 // ============================================================================
 
-export const ROBO_MODEL_URL = '/models/robot.glb';
+export const CHARACTER_VARIANTS = [
+  { id: 'astronaut', url: '/models/astronaut.glb' },
+  { id: 'pirate', url: '/models/pirate.glb' },
+  { id: 'hero', url: '/models/hero.glb' },
+];
 
 const PALETTE = {
   // Tim pemain / sekutu (TIM): teal-biru tenang.
@@ -16,9 +20,9 @@ const PALETTE = {
   red: { main: 0xff4fa3, armor: 0x8b7bd8, glow: 0xd946ef },
 };
 
-export async function loadRobotAsset(onProgress) {
+export async function loadRobotAsset(url, onProgress) {
   const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(ROBO_MODEL_URL, (ev) => {
+  const gltf = await loader.loadAsync(url, (ev) => {
     if (onProgress && ev.total) onProgress(Math.min(1, ev.loaded / ev.total));
   });
 
@@ -43,44 +47,11 @@ export async function loadRobotAsset(onProgress) {
   };
 }
 
-const _matsByTeam = { blue: new WeakMap(), red: new WeakMap() };
-
-/** Material per tim di-cache: satu material dipakai bersama semua bot tim yang sama. */
-function teamMaterial(origin, team) {
-  const palette = PALETTE[team] || PALETTE.blue;
-  const cache = _matsByTeam[team] || _matsByTeam.blue;
-  let mat = cache.get(origin);
-  if (mat) return mat;
-
-  mat = origin.clone();
-  mat.metalness = 0.05;
-  mat.roughness = 0.82;
-  const lower = (mat.name || '').toLowerCase();
-  if (lower.includes('main')) {
-    mat.color.setHex(palette.main);
-    if (mat.emissive) {
-      mat.emissive.setHex(palette.glow);
-      mat.emissiveIntensity = 0.22;
-    }
-  } else if (lower.includes('grey') || lower.includes('gray')) {
-    mat.color.setHex(palette.armor);
-  } else {
-    mat.color.setHex(0x1e293b);
-  }
-  cache.set(origin, mat);
-  return mat;
-}
-
-/** Ganti warna bot sesuai tim tanpa membuat ulang model. */
+/** Ganti hanya aksen kecil faksi; warna asli tiap karakter CC0 tetap utuh. */
 export function setRobotTeam(robot, team) {
-  if (!robot || robot.team === team) return;
+  if (!robot) return;
   robot.team = team;
-  let i = 0;
-  robot.root.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const origin = robot.originMaterials[i++];
-    if (origin) obj.material = teamMaterial(origin, team);
-  });
+  robot.factionAccent.material.color.setHex((PALETTE[team] || PALETTE.blue).main);
 }
 
 /**
@@ -93,23 +64,40 @@ export function createRobotInstance(asset, team) {
   model.scale.setScalar(asset.scale);
   model.position.y = -asset.minY * asset.scale;
 
-  // Urutan traverse konsisten antara asset asli & hasil clone → simpan material asli.
-  const originMaterials = [];
+  const palette = PALETTE[team] || PALETTE.red;
+  const factionAccent = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.13, 0.12),
+    new THREE.MeshBasicMaterial({ color: palette.main, toneMapped: false })
+  );
+  factionAccent.position.set(0, 1.18, 0.28);
+  factionAccent.rotation.x = -0.08;
+  factionAccent.name = 'FactionAccent';
+  root.add(factionAccent);
+
   model.traverse((obj) => {
-    if (!obj.isMesh) return;
-    obj.frustumCulled = true;
-    const origin = obj.material;
-    if (!origin) return;
-    originMaterials.push(origin);
-    obj.material = teamMaterial(origin, team);
+    if (obj.isMesh) obj.frustumCulled = true;
   });
 
   root.add(model);
 
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
+  const priorities = {};
   for (const clip of asset.clips) {
-    actions[clip.name] = mixer.clipAction(clip);
+    const normalized = clip.name.toLowerCase();
+    const aliases = normalized === 'idle' ? [['Idle', 2]]
+      : ['run', 'running'].includes(normalized) ? [['Running', 3]]
+      : normalized === 'walk' ? [['Running', 1]]
+      : normalized === 'jump' ? [['Jump', 2]]
+      : normalized === 'fall' ? [['Jump', 1]]
+      : normalized === 'death' ? [['Death', 2]]
+      : [[clip.name, 1]];
+    for (const [alias, priority] of aliases) {
+      if ((priorities[alias] || 0) < priority) {
+        actions[alias] = mixer.clipAction(clip);
+        priorities[alias] = priority;
+      }
+    }
   }
 
   let current = null;
@@ -132,5 +120,5 @@ export function createRobotInstance(asset, team) {
     current = null;
   }
 
-  return { root, model, mixer, actions, play, stopAll, team, originMaterials };
+  return { root, model, mixer, actions, play, stopAll, team, factionAccent };
 }

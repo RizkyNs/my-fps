@@ -156,8 +156,8 @@ export class UI {
     const hint = $('play-hint');
     if (hint) {
       hint.textContent = this.selectedMode === 'team'
-        ? 'REACTOR YARD · kamu + 2 sekutu vs 3 bot · 2 menit'
-        : 'SCRAPYARD CIRCUIT · kamu vs 5 bot · 90 detik';
+        ? 'TIDAL WORKS · kamu + 2 sekutu vs 3 bot · 2 menit'
+        : 'BREAKWATER PORT · kamu vs 5 bot · 90 detik';
     }
     this.handlers.onModeChange?.(this.selectedMode);
   }
@@ -263,7 +263,10 @@ export class UI {
 
   setMapTag(name) {
     const el = $('map-tag');
-    if (el) el.textContent = name === 'REACTOR YARD' ? 'REACTOR YARD' : 'SCRAPYARD CIRCUIT';
+    if (el) {
+      el.textContent = name || 'BREAKWATER PORT';
+      el.title = name || 'BREAKWATER PORT';
+    }
   }
 
   enterLayoutEditor() {

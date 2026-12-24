@@ -66,7 +66,7 @@ Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──�
 
 - Pemain bisa mengambil ketiganya; bot hanya mengambil **Medkit** saat HP ≤ 70.
 - HUD menampilkan chip `OVERDRIVE 7.7s` dan `SHIELD 50`.
-- Pickup tersebar per map: Scrapyard memiliki 9 titik dan Reactor Yard 10; sebaran tipe menyeimbangkan sustain (medkit/shield) dan rotasi (overdrive).
+- Pickup tersebar per map: kedua map memiliki 10 titik; sebaran tipe menyeimbangkan sustain (medkit/shield) dan rotasi (overdrive).
 
 ## 5. Kontrol
 
@@ -105,33 +105,33 @@ Main Menu ──► pilih FFA / TIM ──► Cara Bermain / Pengaturan ──�
 
 ## 7. Map per Mode
 
-Map dipilih otomatis oleh mode match, tanpa selector map terpisah. Geometri tetap satu lantai karena collision dan navigation belum mendukung verticality dengan aman; variasi datang dari jalur, jarak engagement, landmark, dan kepadatan cover.
+Map dipilih otomatis oleh mode match, tanpa selector map terpisah. Geometri gameplay tetap satu lantai karena collision dan navigation belum mendukung verticality dengan aman; gudang, dok, crane dan struktur pelabuhan menjadi landmark/cover, distrik dibedakan lewat marking lantai, warna dan bentuk prop.
 
-### FFA — Scrapyard Circuit (72 × 56)
-- Batas `x ∈ [-36, 36]`, `z ∈ [-28, 28]`; 12 titik spawn di kantong perimeter, spawn awal pemain di selatan menghadap arena.
-- Loop luar selalu tersambung mengelilingi yard pusat; workshop utara lebih rapat, depot selatan zig-zag untuk close-range, dan cross-cut samping menawarkan flank.
-- Landmark tengah memutus line-of-sight panjang; pickup di yard/lane samping menarik rotasi tanpa menaruhnya di balik cover.
-- Skor FFA menghindari spawn tepat di musuh, tetapi memilih jarak engagement sedang alih-alih selalu spawn sejauh mungkin.
+### FFA — Breakwater Port (104 × 80)
+- Batas `x ∈ [-52, 52]`, `z ∈ [-40, 40]`; 12 titik spawn mengitari kawasan luas, spawn awal pemain di sisi selatan.
+- Empat distrik: Container Yard di barat-laut (stack dan sela), Warehouse Row di barat-daya (sheds/loading doors), Dry Dock 04 di timur-laut (basin terbuka dengan tepian dock), serta Fuel Pier di timur-daya.
+- Yard tengah dan jalan servis luar menjadi ruang rotasi; cover terkelompok, bentuk bervariasi dan jalur terbuka menghindari kesan lorong tembok berulang.
+- Sepuluh pickup menarik pemain melintasi distrik; semua titik spawn/pickup bebas collision dan terkoneksi oleh A*.
 
-### TIM — Reactor Yard (88 × 60)
-- Batas `x ∈ [-44, 44]`, `z ∈ [-30, 30]`; biru spawn dari barat dan merah dari timur, dengan tiga kantong spawn per lane dan cadangan untuk respawn.
-- Tiga lane barat-timur punya karakter berbeda: tengah untuk perebutan reaktor, utara untuk duel jarak sedang, selatan lebih rapat untuk push/flank.
-- Cross-link utara/selatan menghubungkan lane; reaktor ber-cover tersegmentasi sehingga ada beberapa pintu masuk dan grid nav tetap terhubung.
-- Spawn TIM memilih titik aman dari musuh sambil menghindari penumpukan dengan sekutu.
+### TIM — Tidal Works (108 × 76)
+- Batas `x ∈ [-54, 54]`, `z ∈ [-38, 38]`; enam titik spawn tiap faksi di sisi berlawanan dan tersebar sepanjang tiga lane.
+- North Causeway berisi freight/container untuk duel menengah; tengah adalah Lock Gate 7 dengan piers dan beberapa akses; South Pipeline memakai service shed dan pipe-support cover.
+- Jalur silang menghubungkan semua lane; ruang di sekitar cover tetap lebar agar rotasi flank dan pathfinding bot tidak buntu.
+- Sepuluh pickup ditempatkan di hub, lane, dan dekat flank; spawn serta pickup lulus cek clearance dan A* pairwise.
 
 ### Rendering & Minimap
-- Tema redup dibedakan aksen amber scrapyard vs teal reactor; tembok di-merge per jenis, collider AABB, lantai dan minimap dibangun ulang saat map berubah.
-- NavGrid memakai bounds map aktif (FFA 36×28 sel, TIM 44×30 sel pada grid 2 unit).
+- Tema port memakai aksen amber/teal dan marka district; mesh obstacle dimerge per jenis, collider AABB mencakup cover gameplay serta support solid crane/tangki/gerbang, lantai dan minimap dibangun ulang saat map berubah.
+- NavGrid memakai bounds map aktif (FFA 52×40, TIM 54×38 sel pada grid 2 unit).
 - Minimap mengikuti map aktif; menampilkan tembok, pickup, bot sesuai tim, dan arah pemain.
 
 ## 8. Model 3D
 
-- Bot: `robot.glb` (RobotExpressive, CC0) yang sudah dipruning (satu skin, 59 node, 14 animasi).
-- Pewarnaan bot musuh: material `Main` → magenta `#ff4fa3` (+ emissive ungu), `Grey` → violet `#8b7bd8`, `Black` tetap gelap.
-- Pewarnaan tim: mode TIM memakai material per tim yang di-cache (`blue`: main teal `#5eead4`, `red`: magenta), diganti saat match mulai tanpa membuat ulang model.
-- Animasi: Idle, Running, Jump, Death (clamp di akhir); frustum culling aktif dengan bounding sphere diperbesar 1,6×.
+- Bot: variasi `astronaut.glb`, `pirate.glb`, `hero.glb` dari [Vuena Free Low-Poly Characters](https://github.com/Vuena/free-low-poly-characters-cc0), CC0 1.0. Model humanoid satu mesh, satu skin, rig bersama 22 tulang dan klip idle/walk/run/jump/fall/death.
+- Kostum mempertahankan palet aslinya; aksen kecil teal untuk sekutu dan magenta untuk musuh menjaga keterbacaan faksi.
+- Alias klip umum dinormalisasi ke state Idle, Running, Jump, Death (death clamp di akhir); clone skeleton tetap per bot dan frustum culling aktif.
 - Viewmodel senjata prosedural dengan aksen cyan yang berubah emas saat Overdrive; muzzle flash, recoil, sway, bob.
-- **Catatan performa**: model asli memiliki 14 node / 19 primitif per bot; karena bagian-bagiannya rigged ke bone berbeda, draw call tidak bisa digabung tanpa merusak animasi. Penghematan utama berasal dari 5 bot (bukan 7), frustum culling, penghapusan blur, tanpa MSAA, DPR adaptif, dan merger tembok. Lihat `docs/TESTING.md` untuk hasil ukur.
+- **Spawn protection:** shell kuning transparan dan torus pinggang pada bot (pulse/fade selama 1,5 detik); pemain melihat halo emas layar dan chip KEBAL countdown. Warna tim/kostum tidak ditimpa.
+- **Catatan performa**: tiga aset low-poly berukuran sekitar 0,34–0,45 MB/model; satu mesh skinned per bot ditambah geometri aura yang hanya terlihat saat protection aktif. Tetap validasi FPS di HP.
 
 ## 9. AI Bot (FFA)
 

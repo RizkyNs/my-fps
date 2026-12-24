@@ -2,7 +2,7 @@
 
 Arena shooter **retro arcade** di browser: pilih **FFA** atau **TIM**, sambung combo untuk menggandakan skor, rebut power-up, dash ke sana-kemari, dan pecahkan rekor skormu. Dibuat terutama untuk **HP Android landscape** (Samsung Galaxy A14) dan juga PC.
 
-Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC0), dan seluruh suara prosedural via Web Audio.
+Dibangun dengan **Vite + Three.js**, karakter humanoid **GLB** beranimasi (Vuena CC0), dan seluruh suara prosedural via Web Audio.
 
 > Live: [my-fpsgame.vercel.app](https://my-fpsgame.vercel.app) · Dibuat oleh [@rnscuy](https://instagram.com/rnscuy)
 
@@ -17,10 +17,11 @@ Dibangun dengan **Vite + Three.js**, bot **GLB** beranimasi (RobotExpressive, CC
 - **Settings saat pause** — PENGATURAN mengganti panel pause; selesai atau tutup kembali ke pause tanpa menjalankan match.
 - **Layout tombol bisa diedit & dibagikan** — di **Pengaturan → Atur Layout Tombol**: geser posisi FIRE/DASH/LOMPAT/joystick, atur ukuran, **RESET**, **UNDUH TEMPLATE** (`myfps-layout-YYYYMMDD.json`), dan **UPLOAD** template layout dari orang lain. Tersimpan otomatis di perangkat.
 - **Landscape-first + fullscreen otomatis** — menekan **MAIN** langsung fullscreen + orientasi landscape (Android Chrome); tombol fullscreen manual selalu ada di sudut kanan atas. Di portrait muncul overlay "Putar HP ke Landscape" dan pertandingan auto-pause.
-- **Dua map sesuai mode** — FFA memakai **Scrapyard Circuit**, loop kompak dengan yard tengah, depot rapat, dan rotasi luar; TIM memakai **Reactor Yard**, tiga lane dan cross-link untuk rotasi/flank. Pemilihan map otomatis mengikuti mode.
-- **Retro arcade** — lantai gelap beraksen tipis supaya musuh menonjol, robot GLB (sekutu teal / musuh magenta), font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
+- **Dua map pelabuhan sesuai mode** — FFA memakai **Breakwater Port** (104×80), dengan container yard, warehouse row, dry dock, fuel pier, jalur servis dan rotasi luar; TIM memakai **Tidal Works** (108×76), tiga lane dengan lock-gate hub, causeway dan pipeline. Pemilihan map otomatis mengikuti mode.
+- **Kebal spawn terbaca** — bot mendapat gelembung emas transparan dan cincin pinggang tanpa menutupi warna kostum/faksi; pemain mendapat halo HUD emas dan countdown singkat.
+- **Retro arcade** — lantai gelap beraksen tipis supaya faksi menonjol, karakter humanoid GLB beraksen tim (sekutu teal / musuh magenta), font pixel **Press Start 2P** untuk judul/skor, HUD arcade.
 - **Flow tanpa reload** — Loading → Menu → Countdown 3-2-1 → Main → Jeda → Hasil → **Main Lagi / Menu Utama**. Statistik tersimpan.
-- **Performa untuk HP** — tanpa `backdrop-filter`, Auto tanpa MSAA + pixel ratio adaptif (mulai 0,92×, turun cepat bila FPS < 46), model GLB dipruning, tembok di-merge, pickup 1 draw call per item, tracer/impact pooling, minimap 10 Hz, FPS meter opsional (`Pengaturan → Tampilkan FPS` atau `?debug=1`).
+- **Performa untuk HP** — tanpa `backdrop-filter`, Auto tanpa MSAA + pixel ratio adaptif (mulai 0,92×, turun cepat bila FPS < 46), model low-poly, mesh obstacle di-merge, pickup 1 draw call per item, tracer/impact pooling, minimap 10 Hz, FPS meter opsional (`Pengaturan → Tampilkan FPS` atau `?debug=1`).
 
 ## Aturan & Skor
 
@@ -80,7 +81,7 @@ my-fps/
 ├── vercel.json
 ├── public/
 │   ├── favicon.svg
-│   └── models/robot.glb          # RobotExpressive (CC0), dipruning
+│   └── models/                   # Astronaut, Pirate, Hero GLB + lisensi CC0
 ├── src/
 │   ├── main.js                   # bootstrap renderer, scene, asset, loop, handler UI
 │   ├── styles.css                # retro neon, HUD, kontrol, layout editor
@@ -94,8 +95,8 @@ my-fps/
 │   ├── game/
 │   │   ├── Game.js               # state machine, Skor Attack, combo, power-up, dash
 │   │   ├── combatant.js          # data petarung (ffaId/team) + health bar sprite
-│   │   ├── models.js             # load & clone GLB, material per tim, animasi
-│   │   ├── mapData.js            # Scrapyard Circuit (FFA) & Reactor Yard (TIM)
+│   │   ├── models.js             # load & clone GLB karakter, aksen tim, alias animasi
+│   │   ├── mapData.js            # Breakwater Port (FFA) & Tidal Works (TIM)
 │   │   ├── world.js              # arena, collision, raycast, minimap base
 │   │   ├── effects.js            # pool tracer & impact
 │   │   └── viewmodel.js          # senjata first-person + recoil/muzzle flash/overdrive
@@ -115,7 +116,7 @@ my-fps/
 
 ## Kredit & Lisensi
 
-- Model bot: **RobotExpressive** oleh [Quaternius](https://quaternius.com) (CC0), dari contoh resmi three.js.
+- Karakter: [Free Low-Poly Characters](https://github.com/Vuena/free-low-poly-characters-cc0) oleh Vuena (CC0 1.0); astronaut, pirate, hero. Asset dan lisensi tersimpan di `public/models/`.
 - Font: **Rajdhani** & **Press Start 2P** (SIL Open Font License) via `@fontsource`.
 - Library: [Three.js](https://threejs.org/) (MIT), [Vite](https://vite.dev/) (MIT).
 - Kode game: milik pemilik repo. Belum ada lisensi terbuka eksplisit — hubungi pemilik repo untuk penggunaan ulang.

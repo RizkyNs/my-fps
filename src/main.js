@@ -14,7 +14,7 @@ import { World } from './game/world.js';
 import { NavGrid } from './ai/navigation.js';
 import { Effects } from './game/effects.js';
 import { Viewmodel } from './game/viewmodel.js';
-import { loadRobotAsset } from './game/models.js';
+import { CHARACTER_VARIANTS, loadRobotAsset } from './game/models.js';
 import { Game } from './game/Game.js';
 import { UI } from './ui/ui.js';
 import { LayoutEditor } from './ui/layoutEditor.js';
@@ -116,20 +116,25 @@ async function boot() {
 
   // --- loading model ---
   ui.setLoading(0.08, 'Menyiapkan arena…');
-  let asset;
+  let assets;
   try {
-    asset = await loadRobotAsset((p) => {
-      ui.setLoading(0.1 + p * 0.8, `Memuat model 3D… ${Math.round(p * 100)}%`);
-    });
+    let completed = 0;
+    assets = await Promise.all(CHARACTER_VARIANTS.map(({ url }) => loadRobotAsset(url, (p) => {
+      const overall = (completed + p) / CHARACTER_VARIANTS.length;
+      ui.setLoading(0.1 + overall * 0.8, `Memuat karakter… ${Math.round(overall * 100)}%`);
+    }).then((asset) => {
+      completed++;
+      return asset;
+    })));
   } catch (err) {
-    console.error('Gagal memuat model robot:', err);
-    ui.setLoading(1, 'Gagal memuat model 3D. Muat ulang halaman.');
+    console.error('Gagal memuat model karakter:', err);
+    ui.setLoading(1, 'Gagal memuat model karakter. Muat ulang halaman.');
     return;
   }
   ui.setLoading(0.95, 'Menyiapkan arena…');
 
   game = new Game({
-    renderer, scene, camera, world, nav, asset, input, audio, ui, settings, effects, viewmodel,
+    renderer, scene, camera, world, nav, asset: assets, input, audio, ui, settings, effects, viewmodel,
   });
 
   window.addEventListener('resize', () => {

@@ -7,9 +7,23 @@ node --check src/main.js   # dan file JS lain di src/
 npm run build
 ```
 
-Build sukses pada pemeriksaan terakhir: JS ±686 KB (≈182 KB gzip), CSS ±49 KB (≈18 KB gzip), font, `models/robot.glb` (436 KB), `favicon.svg`.
+Build sukses pada pemeriksaan terakhir: JS ±693 KB (≈184 KB gzip), CSS ±50 KB (≈18 KB gzip), font, tiga karakter GLB CC0 (370–451 KB/asset), `favicon.svg`.
 
-## 2. Smoke Test Headless Chrome (CDP) — v3.1
+## 2. Validasi Revisi Aktif — Port Maps & Karakter
+
+- `node --check` semua JS di `src/`, `npm.cmd run build`, dan `git diff --check` lulus setelah revisi.
+- Smoke test Chrome headless 915×412: menu memuat tanpa exception; pemilih mode mengubah preview/tag ke `TIDAL WORKS`; match TIM menampilkan timer 02:00, HUD skor tim, minimap, dan beralih ke `playing` tanpa error console. Screenshot gameplay juga mengonfirmasi HUD serta dinding/cover aktif; audit kemudian menemukan satu frame gate dekoratif menutup jalan tengah dan penempatan diperbaiki agar frame sekarang di luar bukaan piers.
+- Setelah perbaikan frame Lock Gate, smoke match TIM 15 dtk: state tetap `playing`, map `TIDAL WORKS`, timer berkurang, skor tim hidup, minimap tampil, dan tidak ada exception/console error; bot meraih satu kill. Uji A* ulang tetap 0 endpoint blocked dan 0 pair tak terjangkau. Screenshot sesi menunjukkan gameplay aktif di lane sisi, namun belum mencakup eksplorasi bebas ke seluruh distrik.
+- Spawn protection pemain terlihat lewat `KEBAL` countdown dan halo emas HUD pada waktu match 0,8 s; class `body.spawn-protected` aktif.
+- Model Astronaut/Pirate/Hero tampil di preview 3D menu; ketiganya menggunakan klip terpetakan, tetapi animasi masing-masing dan strip faksi perlu uji eye-level secara visual.
+- Metadata tiga file GLB Astronaut/Pirate/Hero: masing-masing 1 mesh, 1 skin, 22 tulang, 10 klip; `idle/run/walk/jump/fall/death` tersedia dan dipetakan ke nama state game.
+- Clearance semua 23 endpoint per map (spawn, pickup, player spawn) lulus; A* semua pasangan endpoint lebih dari satu sel terhubung, termasuk clearance support solid landmark.
+- Posisi showcase semua bot bebas collision. Map 104×80 (FFA) dan 108×76 (TIM), grid 52×40 dan 54×38.
+- **Belum tervalidasi:** bubble bot secara eye-level dan kejelasan strip faksi, perilaku bot/pickup selama match panjang, keterbacaan landmark sepanjang rotasi bebas, serta FPS/termal dan kontrol pada Samsung A14. Jalankan checklist manual di bawah.
+
+## 3. Riwayat Smoke Test Headless Chrome (CDP) — v3.1 sebelum revisi port
+
+Hasil bagian ini berasal dari revisi sebelumnya. Nilai map, aset, dan geometri render di bawah bukan hasil tes build visual untuk map pelabuhan baru.
 
 Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412 DPR 2 (Android UA + touch emulation)** dan **1280×720 desktop**.
 
@@ -30,10 +44,10 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - Editor juga berfungsi di desktop (mouse drag, kontrol tetap muncul).
 
 ### C. Mulai Match, Map & HUD
-- Pilih FFA → hint/map tag `SCRAPYARD CIRCUIT`; pilih TIM → hint/map tag `REACTOR YARD`. Preview menu dan map aktif ikut berganti tanpa selector map tambahan.
-- Klik `MAIN` → `countdown` → `playing`; 6 entity, 5 bot, map-specific pickups. Mode FFA (`ffaId` 0..5), grid nav 36×28; pemain mulai di `(0,0,23)`.
-- TIM: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk; pemain dan 2 sekutu muncul di barat, musuh di timur; nav grid 44×30.
-- Pickup: Scrapyard 9 titik; Reactor Yard 10 titik.
+- Pilih FFA → hint/map tag `BREAKWATER PORT`; pilih TIM → hint/map tag `TIDAL WORKS`. Preview menu dan map aktif ikut berganti tanpa selector map tambahan.
+- Klik `MAIN` → `countdown` → `playing`; 6 entity, 5 bot, map-specific pickups. Mode FFA (`ffaId` 0..5), grid nav 52×40; map 104×80.
+- TIM: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk; pemain dan 2 sekutu muncul di barat, musuh di timur; nav grid 54×38; map 108×76.
+- Pickup: Breakwater Port 10 titik; Tidal Works 10 titik.
 - Timer 01:30 FFA; HUD skor/combo/killfeed/minimap tampil; panel ammo/reload tidak ada lagi.
 - Ukuran & posisi default (viewport 915×412): FIRE 112 px @ (841,340), DASH 78 px @ (734,357), LOMPAT 62 px @ (734,277), joystick 112 px @ (72,340) — tidak bertumpuk.
 - Render: draw call ±84 saat awal bermain, ±10,4 rb segitiga, pixel ratio Auto mulai 0,92 lalu turun otomatis mengikuti FPS (headless SwiftShader: 58 FPS pada 0,64×).
@@ -61,12 +75,14 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 - **Hasil**: skor 1.500 → rank **C**, `NEW BEST!` tampil, statistik `KILL 4 / MATI 1 / COMBO TERBAIK ×4 / AKURASI`, tersimpan di `myfps:stats:v3` (`bestScore 1500, bestRank C, bestCombo 4`). `MAIN LAGI` → countdown dengan skor/kill/combo kembali 0; `MENU UTAMA` menampilkan rekor di menu.
 
 ### F. AI & Map (observasi 10–12 dtk)
-- Scrapyard: grid bebas tersambung 36×28, semua spawn/pickup berada di lantai bebas; Reactor Yard: grid utama tersambung 44×30, semua titik spawn/pickup bebas. Pemeriksaan A* pairwise antartitik (spawn, pickup, player spawn) lulus tanpa path kosong.
+- Breakwater Port: grid 52×40; Tidal Works: grid 54×38. Semua spawn/pickup lolos clearance bot; uji A* pairwise pada semua endpoint bebas path lulus.
+- Ketiga model CC0 sudah diinspeksi dari metadata GLB: masing-masing 1 mesh, 1 skin, rig 22 tulang, klip `idle/walk/run/jump/fall/death` dan total 10 animasi. Mapping animasi di code dinormalisasi ke state game.
+- Spawn shield bot diperiksa via unit/state: shell transparan kuning dan torus pinggang mengikuti protection 1,5 detik; palet karakter tidak ditimpa. Efek HUD pemain countdown+halo emas terhubung dengan timer protection.
 - Observasi bot 12 dtk pada kedua map dan pengambilan pickup saat runtime masih perlu diverifikasi manual.
 - Tidak ada error konsol lintas seluruh skenario mobile maupun desktop (manual/regresi browser penuh masih perlu dijalankan ulang untuk revisi map saat ini).
 
 ### F2. Mode TIM (3v3)
-- Menu: memilih TIM mengubah hint menjadi `REACTOR YARD · kamu + 2 sekutu vs 3 bot · 2 menit` dan preview/map tag ke `REACTOR YARD`.
+- Menu: memilih TIM mengubah hint menjadi `TIDAL WORKS · kamu + 2 sekutu vs 3 bot · 2 menit` dan preview/map tag ke `TIDAL WORKS`.
 - Saat mulai: `ffaId` entity `[0,0,0,1,1,1]`, tim `[blue,blue,blue,red,red,red]`, durasi 120 dtk, pemain spawn di zona biru sisi barat, HUD skor tim tampil `BIRU 0 vs 0 MERAH`.
 - Kill tim menambah skor tim (mis. `0:1`); hasil menampilkan `SKOR ATTACK · TIM`, eyebrow pemenang (`TIM BIRU MENANG` / `TIM MERAH MENANG` / `SERI`), rank margin, dan statistik `TIM BIRU n / TIM MERAH m`.
 - `MAIN LAGI` mengulang mode TIM.
@@ -93,10 +109,12 @@ Diuji dengan Chrome headless (SwiftShader) terhadap `vite preview` di **915×412
 2. **Pengaturan → Atur Layout Tombol**: geser FIRE/DASH/LOMPAT, ubah ukuran, **UNDUH TEMPLATE**, lalu **UPLOAD** file yang sama → posisi kembali sesuai.
 3. Pilih **FFA** atau **TIM** di menu, lalu `MAIN` → fullscreen otomatis, countdown 3-2-1.
 4. Sentuh kiri di beberapa posisi: hanya gerak dan joystick muncul di bawah jempol. Geser kanan: aim. Tahan/geser FIRE untuk menembak sambil membidik; uji juga FIRE + jari kedua untuk bidik multi-touch, serta DASH/LOMPAT tanpa mengubah aim.
-5. Tembak bot → health bar pink muncul; headshot → `HEADSHOT` + `+150`; kill cepat beruntun → `DOUBLE KILL` / `RAMPAGE!` + combo pill ×2..×8.
-6. Ambil medkit, overdrive (tembak jadi cepat, aksen senjata emas), shield (chip SHIELD, damage pertama memakan shield).
-7. Mati → overlay TEWAS, respawn ±2 dtk, combo reset, HP penuh.
-8. Biarkan waktu habis → layar hasil: rank besar, skor, NEW BEST (jika rekor), statistik (TIM juga menampilkan skor tim); coba `MAIN LAGI` dan `MENU UTAMA`.
-9. Putar HP ke portrait saat main → overlay rotate + auto-pause; balik ke landscape → `LANJUT`.
-10. Nyalakan **Tampilkan FPS** di Pengaturan untuk memantau performa.
-11. Cek keterlihatan: bot magenta/teal harus jelas menonjol di lantai & tembok gelap; map tidak menyilaukan.
+5. Saat baru spawn, pastikan bot terlihat di dalam gelembung kuning transparan dengan cincin pinggang, lalu efek hilang/memudar sekitar 1,5 detik; warna kostum/faksi tetap terbaca. Pemain melihat halo HUD dan chip KEBAL.
+6. Tembak bot → health bar muncul; headshot → `HEADSHOT` + `+150`; kill cepat beruntun → `DOUBLE KILL` / `RAMPAGE!` + combo pill ×2..×8.
+7. Ambil medkit, overdrive (tembak jadi cepat, aksen senjata emas), shield (chip SHIELD, damage pertama memakan shield).
+8. Mati → overlay TEWAS, respawn ±2 dtk, combo reset, HP penuh.
+9. Jelajahi tiap distrik Breakwater Port dan tiga lane Tidal Works; lihat apakah tema, orientasi dan jalur balik terbaca dari perspektif pemain.
+10. Biarkan waktu habis → layar hasil: rank besar, skor, NEW BEST (jika rekor), statistik (TIM juga menampilkan skor tim); coba `MAIN LAGI` dan `MENU UTAMA`.
+11. Putar HP ke portrait saat main → overlay rotate + auto-pause; balik ke landscape → `LANJUT`.
+12. Nyalakan **Tampilkan FPS** di Pengaturan untuk memantau performa.
+13. Cek keterlihatan semua model Astronaut/Pirate/Hero: kostum dan strip faksi teal/magenta harus jelas; cek performa dan kontrol landscape manual di Samsung A14.
